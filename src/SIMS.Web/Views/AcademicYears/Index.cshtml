@@ -1,0 +1,133 @@
+@using SIMS.Web.Modules.Academics
+@using SIMS.Web.Modules.Onboarding
+@model IReadOnlyList<AcademicYearViewModel>
+@{
+    ViewData["Title"] = "Tahun Ajaran";
+    AcademicYearRequest BuildDefaultRequest()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var defaultStartYear = today.Month >= 7 ? today.Year : today.Year - 1;
+        if (Model.Count > 0)
+        {
+            var maxEndDate = Model.Max(x => x.EndsOn);
+            defaultStartYear = Math.Max(maxEndDate.Year, Model.Max(x => x.StartsOn.Year) + 1);
+            var candidateStart = new DateOnly(defaultStartYear, 7, 1);
+            if (candidateStart <= maxEndDate)
+            {
+                if (maxEndDate.Month <= 7 && maxEndDate.Year == defaultStartYear)
+                {
+                    return new AcademicYearRequest(
+                        $"{defaultStartYear}/{defaultStartYear + 1}",
+                        maxEndDate.AddDays(1),
+                        new DateOnly(defaultStartYear + 1, 6, 30));
+                }
+
+                defaultStartYear++;
+            }
+        }
+
+        return new AcademicYearRequest(
+            $"{defaultStartYear}/{defaultStartYear + 1}",
+            new DateOnly(defaultStartYear, 7, 1),
+            new DateOnly(defaultStartYear + 1, 6, 30));
+    }
+
+    var form = ViewData["Form"] as AcademicYearRequest ?? BuildDefaultRequest();
+}
+
+<section class="app-page">
+    <header class="page-header">
+        <div>
+            <p class="page-kicker">Master akademik</p>
+            <h1>Tahun Ajaran</h1>
+            <p>Buat periode akademik dan aktifkan satu tahun ajaran untuk sekolah ini.</p>
+        </div>
+    </header>
+
+    @if (TempData["StatusMessage"] is string statusMessage)
+    {
+        <div class="alert alert-success app-alert" role="status">@statusMessage</div>
+    }
+    @if (TempData["ErrorMessage"] is string errorMessage)
+    {
+        <div class="alert alert-danger app-alert" role="alert">@errorMessage</div>
+    }
+
+    <div class="app-grid">
+        <section class="app-section">
+            <div class="section-heading">
+                <h2>Daftar Tahun Ajaran</h2>
+                <span class="muted-count">@Model.Count periode</span>
+            </div>
+
+            @if (Model.Count == 0)
+            {
+                <div class="empty-state">
+                    <strong>Belum ada tahun ajaran.</strong>
+                    <span>Buat draft pertama dari formulir di sebelah kanan.</span>
+                </div>
+            }
+            else
+            {
+                <div class="academic-year-list">
+                    @foreach (var academicYear in Model)
+                    {
+                        <article class="academic-year-row">
+                            <div>
+                                <div class="year-title-line">
+                                    <h3>@academicYear.Name</h3>
+                                    <span class="status-badge status-@academicYear.Status.ToString().ToLowerInvariant()">@academicYear.Status</span>
+                                </div>
+                                <p>@academicYear.StartsOn.ToString("dd MMM yyyy") - @academicYear.EndsOn.ToString("dd MMM yyyy")</p>
+                            </div>
+                            <div class="year-actions">
+                                @if (academicYear.Status != AcademicYearStatus.Active)
+                                {
+                                    <form asp-controller="AcademicYears" asp-action="Activate" method="post">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@academicYear.Id" />
+                                        <button type="submit" class="btn btn-outline-success btn-sm">Aktifkan</button>
+                                    </form>
+                                }
+                                @if (academicYear.Status != AcademicYearStatus.Closed)
+                                {
+                                    <form asp-controller="AcademicYears" asp-action="Close" method="post">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@academicYear.Id" />
+                                        <button type="submit" class="btn btn-outline-secondary btn-sm">Tutup</button>
+                                    </form>
+                                }
+                            </div>
+                        </article>
+                    }
+                </div>
+            }
+        </section>
+
+        <section class="app-section app-create-panel">
+            <div class="section-heading">
+                <h2>Buat Tahun Ajaran</h2>
+            </div>
+            <form asp-controller="AcademicYears" asp-action="Create" method="post" class="app-form">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+                <div class="form-field">
+                    <label for="Name" class="form-label">Nama Periode</label>
+                    <input id="Name" name="Name" value="@form.Name" class="form-control" placeholder="Contoh: 2027/2028" maxlength="9" pattern="^\d{4}/\d{4}$" required />
+                    <small class="form-text text-muted">Format wajib YYYY/YYYY yang berurutan (contoh: 2027/2028).</small>
+                </div>
+                <div class="form-field">
+                    <label for="StartsOn" class="form-label">Tanggal Mulai</label>
+                    <input id="StartsOn" name="StartsOn" value="@form.StartsOn.ToString("yyyy-MM-dd")" type="date" class="form-control" required />
+                    <small class="form-text text-muted">Kalender Indonesia: mulai Juni–Agustus pada tahun pertama.</small>
+                </div>
+                <div class="form-field">
+                    <label for="EndsOn" class="form-label">Tanggal Selesai</label>
+                    <input id="EndsOn" name="EndsOn" value="@form.EndsOn.ToString("yyyy-MM-dd")" type="date" class="form-control" required />
+                    <small class="form-text text-muted">Berakhir Mei–Juli tahun berikutnya (300–380 hari) dan tidak tumpang tindih.</small>
+                </div>
+                <button type="submit" class="btn app-primary-button">Buat Draft</button>
+            </form>
+        </section>
+    </div>
+</section>

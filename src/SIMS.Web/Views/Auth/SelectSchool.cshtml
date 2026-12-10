@@ -1,0 +1,39 @@
+@model SIMS.Web.Core.Identity.SelectSchoolViewModel
+@{
+    ViewData["Title"] = "Pilih Sekolah";
+}
+
+<section class="row justify-content-center py-5">
+    <div class="col-12 col-sm-10 col-md-8 col-lg-6">
+        <h1 class="h3 mb-2">Pilih sekolah</h1>
+        <p class="text-body-secondary mb-4">Pilih sekolah yang akan kamu akses.</p>
+
+        <form asp-controller="Auth" asp-action="SelectSchool" method="post">
+            @Html.AntiForgeryToken()
+            <input asp-for="Ticket" type="hidden" />
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+            <fieldset class="mb-4">
+                <legend class="visually-hidden">Sekolah</legend>
+                @foreach (var school in Model.Schools)
+                {
+                    <label class="d-flex align-items-center gap-3 border rounded p-3 mb-2">
+                        <input type="radio" name="MembershipId" value="@school.MembershipId" required />
+                        <span>
+                            <span class="d-block fw-semibold">@school.SchoolName</span>
+                            @if (!string.IsNullOrWhiteSpace(school.Npsn))
+                            {
+                                <span class="small text-body-secondary">NPSN @school.Npsn</span>
+                            }
+                        </span>
+                    </label>
+                }
+            </fieldset>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Lanjutkan</button>
+                <a asp-controller="Auth" asp-action="Login" class="btn btn-outline-secondary">Kembali</a>
+            </div>
+        </form>
+    </div>
+</section>

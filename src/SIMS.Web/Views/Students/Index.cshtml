@@ -1,0 +1,570 @@
+@using SIMS.Web.Modules.Academics
+@model SIMS.Web.Controllers.StudentsPageViewModel
+@{
+    ViewData["Title"] = "Siswa & Enrollment";
+    var options = Model.Options;
+    var hasActiveYear = options.ActiveAcademicYearId is not null;
+    var hasClassGroups = options.ClassGroups.Count > 0;
+    var defaultEffectiveDate = options.DefaultEffectiveDate?.ToString("yyyy-MM-dd") ?? string.Empty;
+    var minYearDate = options.AcademicYearStartsOn?.ToString("yyyy-MM-dd") ?? string.Empty;
+    var maxYearDate = options.AcademicYearEndsOn?.ToString("yyyy-MM-dd") ?? string.Empty;
+
+    static string EnrollmentStatusLabel(EnrollmentStatus status) => status switch
+    {
+        EnrollmentStatus.Active => "Aktif",
+        EnrollmentStatus.Transferred => "Pindah Rombel",
+        EnrollmentStatus.Graduated => "Lulus",
+        EnrollmentStatus.Withdrawn => "Keluar",
+        _ => status.ToString()
+    };
+}
+
+<section class="dashboard-page">
+    <header class="dashboard-heading">
+        <div>
+            <p class="page-kicker">Kesiswaan &amp; akademik</p>
+            <h1>Siswa &amp; Enrollment</h1>
+            <p>Kelola data induk siswa dan penempatan rombel pada tahun ajaran aktif tanpa menimpa riwayat kelas.</p>
+        </div>
+        <span class="dashboard-period">@(options.ActiveAcademicYearName ?? "Belum ada tahun aktif")</span>
+    </header>
+
+    @if (TempData["StatusMessage"] is string statusMessage)
+    {
+        <div class="alert alert-success app-alert" role="status">@statusMessage</div>
+    }
+    @if (TempData["ErrorMessage"] is string errorMessage)
+    {
+        <div class="alert alert-danger app-alert" role="alert">@errorMessage</div>
+    }
+    @if (Model.ImportResult is { Succeeded: false } failedImport && failedImport.Errors.Count > 0)
+    {
+        <section class="dashboard-panel import-error-panel" role="alert">
+            <div class="panel-heading">
+                <div>
+                    <p class="panel-kicker">Validasi import Excel</p>
+                    <h2>Rincian Baris Bermasalah (@failedImport.Errors.Count dari @failedImport.TotalRows baris)</h2>
+                </div>
+            </div>
+            <div class="import-error-list">
+                @foreach (var err in failedImport.Errors)
+                {
+                    <div class="import-error-row">
+                        <span class="master-code">Baris @err.RowNumber</span>
+                        <span>@err.Message</span>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+    @if (Model.CanManage)
+    {
+        <section class="dashboard-panel import-student-panel">
+            <div>
+                <p class="panel-kicker">Input massal</p>
+                <h2>Import Siswa dari Excel</h2>
+                <p>Unduh template resmi (termasuk daftar kode rombel aktif), isi data siswa, lalu unggah file <code>.xlsx</code>. Semua baris divalidasi sebelum disimpan.</p>
+            </div>
+            <div class="import-student-actions">
+                <a asp-controller="Students" asp-action="DownloadTemplate" class="btn btn-outline-success">
+                    Download Format Excel
+                </a>
+                <form asp-controller="Students" asp-action="ImportExcel" method="post" enctype="multipart/form-data" class="import-upload-form">
+                    @Html.AntiForgeryToken()
+                    <input type="file" name="file" accept=".xlsx" class="form-control" aria-label="Pilih file Excel siswa" required />
+                    <button type="submit" class="btn app-primary-button">Upload &amp; Import</button>
+                </form>
+            </div>
+        </section>
+    }
+    @if (!hasActiveYear)
+    {
+        <div class="alert alert-warning app-alert">
+            Belum ada tahun ajaran aktif. Data induk siswa tetap dapat dikelola, namun penempatan rombel memerlukan tahun ajaran aktif di menu
+            <a asp-controller="AcademicYears" asp-action="Index">Tahun Ajaran</a>.
+        </div>
+    }
+    else if (!hasClassGroups)
+    {
+        <div class="alert alert-warning app-alert">
+            Belum ada rombel pada tahun ajaran aktif <strong>@options.ActiveAcademicYearName</strong>. Tambahkan rombel di menu
+            <a asp-controller="AcademicMasters" asp-action="Index">Rombel &amp; Mapel</a> agar siswa dapat ditempatkan.
+        </div>
+    }
+
+    <section class="dashboard-panel student-filter-panel">
+        <form asp-controller="Students" asp-action="Index" method="get" class="student-filter-form">
+            <div class="form-field">
+                <label for="search" class="form-label">Cari siswa</label>
+                <input id="search" name="search" value="@Model.Search" class="form-control" placeholder="NIS, NISN, atau nama lengkap..." />
+            </div>
+            <div class="form-field">
+                <label for="classGroupId" class="form-label">Filter rombel aktif</label>
+                <select id="classGroupId" name="classGroupId" class="form-control" disabled="@(!hasClassGroups)">
+                    <option value="">Semua rombel</option>
+                    @foreach (var classGroup in options.ClassGroups)
+                    {
+                        <option value="@classGroup.Id" selected="@(Model.ClassGroupId == classGroup.Id)">
+                            @classGroup.Code · @classGroup.Name (Tingkat @classGroup.GradeLevel)
+                        </option>
+                    }
+                </select>
+            </div>
+            <label class="student-filter-check">
+                <input type="checkbox" name="includeInactive" value="true" checked="@Model.IncludeInactive" />
+                <span>Tampilkan siswa nonaktif</span>
+            </label>
+            <div class="student-filter-actions">
+                <button type="submit" class="btn app-primary-button">Terapkan</button>
+                <a asp-controller="Students" asp-action="Index" class="btn btn-outline-secondary">Reset</a>
+            </div>
+        </form>
+    </section>
+
+    <div class="student-workspace-grid @(Model.CanManage ? string.Empty : "student-workspace-single")">
+        <section class="dashboard-panel">
+            <div class="panel-heading">
+                <div>
+                    <p class="panel-kicker">Direktori siswa</p>
+                    <h2>Daftar Siswa</h2>
+                </div>
+                <span class="panel-status">@Model.Students.Count siswa</span>
+            </div>
+
+            @if (Model.Students.Count == 0)
+            {
+                <div class="empty-state">
+                    <strong>Belum ada data siswa yang sesuai.</strong>
+                    <span>Tambahkan siswa baru atau ubah filter pencarian.</span>
+                </div>
+            }
+            else
+            {
+                <div class="student-list">
+                    @foreach (var student in Model.Students)
+                    {
+                        <article class="student-row">
+                            <div class="student-row-main">
+                                <span class="master-code">@student.LocalStudentNumber</span>
+                                <div class="student-identity">
+                                    <div class="student-name-line">
+                                        <strong>@student.FullName</strong>
+                                        @if (!student.IsActive)
+                                        {
+                                            <span class="student-badge student-badge-inactive">Nonaktif</span>
+                                        }
+                                        @if (student.ActiveEnrollment is not null)
+                                        {
+                                            <span class="student-badge student-badge-class">
+                                                @student.ActiveEnrollment.ClassGroupCode · @student.ActiveEnrollment.ClassGroupName
+                                            </span>
+                                        }
+                                        else if (hasActiveYear)
+                                        {
+                                            <span class="student-badge student-badge-unassigned">Belum ditempatkan</span>
+                                        }
+                                    </div>
+                                    <small>
+                                        NISN: @(student.Nisn ?? "-")
+                                        @if (student.BirthDate is DateOnly birthDate)
+                                        {
+                                            <text> · Lahir: @birthDate.ToString("dd MMM yyyy")</text>
+                                        }
+                                        @if (student.ActiveEnrollment is not null)
+                                        {
+                                            <text> · Aktif sejak @student.ActiveEnrollment.StartsOn.ToString("dd MMM yyyy")</text>
+                                        }
+                                    </small>
+                                </div>
+                            </div>
+
+                            @if (Model.CanManage)
+                            {
+                                <div class="student-actions">
+                                    <button type="button"
+                                            class="btn btn-outline-secondary btn-sm js-edit-student"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#editStudentModal"
+                                            data-student-id="@student.Id"
+                                            data-nis="@student.LocalStudentNumber"
+                                            data-nisn="@(student.Nisn ?? string.Empty)"
+                                            data-full-name="@student.FullName"
+                                            data-birth-date="@(student.BirthDate?.ToString("yyyy-MM-dd") ?? string.Empty)"
+                                            data-is-active="@student.IsActive.ToString().ToLowerInvariant()">
+                                        Edit
+                                    </button>
+
+                                    @if (hasActiveYear && hasClassGroups && student.IsActive)
+                                    {
+                                        @if (student.ActiveEnrollment is null)
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-outline-success btn-sm js-enroll-student"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#enrollStudentModal"
+                                                    data-student-id="@student.Id"
+                                                    data-student-name="@student.FullName">
+                                                Tempatkan
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-outline-success btn-sm js-transfer-enrollment"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#transferEnrollmentModal"
+                                                    data-enrollment-id="@student.ActiveEnrollment.Id"
+                                                    data-student-name="@student.FullName"
+                                                    data-current-class-id="@student.ActiveEnrollment.ClassGroupId"
+                                                    data-current-class-label="@student.ActiveEnrollment.ClassGroupCode · @student.ActiveEnrollment.ClassGroupName"
+                                                    data-min-date="@student.ActiveEnrollment.StartsOn.ToString("yyyy-MM-dd")">
+                                                Pindah Rombel
+                                            </button>
+                                            <button type="button"
+                                                    class="btn btn-outline-danger btn-sm js-close-enrollment"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#closeEnrollmentModal"
+                                                    data-enrollment-id="@student.ActiveEnrollment.Id"
+                                                    data-student-name="@student.FullName"
+                                                    data-min-date="@student.ActiveEnrollment.StartsOn.ToString("yyyy-MM-dd")">
+                                                Akhiri
+                                            </button>
+                                        }
+                                    }
+                                </div>
+                            }
+
+                            @if (student.EnrollmentHistory.Count > 0)
+                            {
+                                <details class="enrollment-history">
+                                    <summary>Riwayat penempatan tahun ini (@student.EnrollmentHistory.Count)</summary>
+                                    <ul>
+                                        @foreach (var item in student.EnrollmentHistory)
+                                        {
+                                            <li>
+                                                <strong>@item.ClassGroupCode · @item.ClassGroupName</strong>
+                                                <span>
+                                                    @EnrollmentStatusLabel(item.Status) ·
+                                                    @item.StartsOn.ToString("dd MMM yyyy") s.d. @(item.EndsOn?.ToString("dd MMM yyyy") ?? "Sekarang")
+                                                </span>
+                                            </li>
+                                        }
+                                    </ul>
+                                </details>
+                            }
+                        </article>
+                    }
+                </div>
+            }
+        </section>
+
+        @if (Model.CanManage)
+        {
+            <section class="dashboard-panel">
+                <div class="panel-heading">
+                    <div>
+                        <p class="panel-kicker">Registrasi siswa</p>
+                        <h2>Tambah Siswa</h2>
+                    </div>
+                </div>
+                <form asp-controller="Students" asp-action="CreateStudent" method="post" class="app-form">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="IsActive" value="true" />
+                    <div class="form-field">
+                        <label for="CreateNis" class="form-label">NIS (Nomor Induk Siswa)</label>
+                        <input id="CreateNis" name="LocalStudentNumber" class="form-control" placeholder="Contoh: 2027001" maxlength="40" required />
+                    </div>
+                    <div class="form-field">
+                        <label for="CreateNisn" class="form-label">NISN (opsional)</label>
+                        <input id="CreateNisn" name="Nisn" class="form-control" placeholder="10 digit angka" maxlength="10" pattern="^\d{10}$" />
+                        <small class="form-text text-muted">Jika diisi, NISN wajib tepat 10 digit angka dan unik.</small>
+                    </div>
+                    <div class="form-field">
+                        <label for="CreateFullName" class="form-label">Nama Lengkap</label>
+                        <input id="CreateFullName" name="FullName" class="form-control" placeholder="Contoh: Ahmad Fauzan" maxlength="200" required />
+                    </div>
+                    <div class="form-field">
+                        <label for="CreateBirthDate" class="form-label">Tanggal Lahir (opsional)</label>
+                        <input id="CreateBirthDate" name="BirthDate" type="date" class="form-control" />
+                    </div>
+                    @if (hasActiveYear && hasClassGroups)
+                    {
+                        <div class="form-field">
+                            <label for="InitialClassGroupId" class="form-label">Langsung Tempatkan ke Rombel (opsional)</label>
+                            <select id="InitialClassGroupId" name="initialClassGroupId" class="form-control">
+                                <option value="">-- Belum ditempatkan --</option>
+                                @foreach (var classGroup in options.ClassGroups)
+                                {
+                                    <option value="@classGroup.Id">@classGroup.Code · @classGroup.Name (Tingkat @classGroup.GradeLevel)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label for="InitialStartsOn" class="form-label">Tanggal Mulai Penempatan</label>
+                            <input id="InitialStartsOn"
+                                   name="initialStartsOn"
+                                   type="date"
+                                   value="@defaultEffectiveDate"
+                                   min="@minYearDate"
+                                   max="@maxYearDate"
+                                   class="form-control" />
+                        </div>
+                    }
+                    <button type="submit" class="btn app-primary-button">Simpan Siswa</button>
+                </form>
+            </section>
+        }
+    </div>
+</section>
+
+@if (Model.CanManage)
+{
+    <div class="modal fade" id="editStudentModal" tabindex="-1" aria-labelledby="editStudentModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content copy-master-modal">
+                <form asp-controller="Students" asp-action="UpdateStudent" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="editStudentId" name="id" />
+                    <div class="modal-header">
+                        <div>
+                            <p class="panel-kicker">Data induk siswa</p>
+                            <h2 class="modal-title" id="editStudentModalLabel">Edit Data Siswa</h2>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-field">
+                            <label for="editNis" class="form-label">NIS</label>
+                            <input id="editNis" name="LocalStudentNumber" class="form-control" maxlength="40" required />
+                        </div>
+                        <div class="form-field">
+                            <label for="editNisn" class="form-label">NISN (opsional)</label>
+                            <input id="editNisn" name="Nisn" class="form-control" maxlength="10" pattern="^\d{10}$" />
+                        </div>
+                        <div class="form-field">
+                            <label for="editFullName" class="form-label">Nama Lengkap</label>
+                            <input id="editFullName" name="FullName" class="form-control" maxlength="200" required />
+                        </div>
+                        <div class="form-field">
+                            <label for="editBirthDate" class="form-label">Tanggal Lahir (opsional)</label>
+                            <input id="editBirthDate" name="BirthDate" type="date" class="form-control" />
+                        </div>
+                        <label class="student-filter-check">
+                            <input type="checkbox" id="editIsActive" name="IsActive" value="true" />
+                            <input type="hidden" name="IsActive" value="false" />
+                            <span>Siswa aktif di sekolah</span>
+                        </label>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn app-primary-button">Simpan Perubahan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    @if (hasActiveYear && hasClassGroups)
+    {
+        <div class="modal fade" id="enrollStudentModal" tabindex="-1" aria-labelledby="enrollStudentModalLabel" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content copy-master-modal">
+                    <form asp-controller="Students" asp-action="Enroll" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" id="enrollStudentId" name="StudentId" />
+                        <div class="modal-header">
+                            <div>
+                                <p class="panel-kicker">Tahun ajaran @options.ActiveAcademicYearName</p>
+                                <h2 class="modal-title" id="enrollStudentModalLabel">Tempatkan ke Rombel</h2>
+                            </div>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p class="mb-3">Siswa: <strong id="enrollStudentName"></strong></p>
+                            <div class="form-field">
+                                <label for="enrollClassGroupId" class="form-label">Rombel tujuan</label>
+                                <select id="enrollClassGroupId" name="ClassGroupId" class="form-control" required>
+                                    @foreach (var classGroup in options.ClassGroups)
+                                    {
+                                        <option value="@classGroup.Id">@classGroup.Code · @classGroup.Name (Tingkat @classGroup.GradeLevel)</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="form-field">
+                                <label for="enrollStartsOn" class="form-label">Tanggal Mulai Berlaku</label>
+                                <input id="enrollStartsOn"
+                                       name="StartsOn"
+                                       type="date"
+                                       value="@defaultEffectiveDate"
+                                       min="@minYearDate"
+                                       max="@maxYearDate"
+                                       class="form-control"
+                                       required />
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                            <button type="submit" class="btn app-primary-button">Simpan Penempatan</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal fade" id="transferEnrollmentModal" tabindex="-1" aria-labelledby="transferEnrollmentModalLabel" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content copy-master-modal">
+                    <form asp-controller="Students" asp-action="Transfer" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" id="transferEnrollmentId" name="enrollmentId" />
+                        <div class="modal-header">
+                            <div>
+                                <p class="panel-kicker">Riwayat kelas tetap tersimpan</p>
+                                <h2 class="modal-title" id="transferEnrollmentModalLabel">Pindah Rombel</h2>
+                            </div>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p class="mb-1">Siswa: <strong id="transferStudentName"></strong></p>
+                            <p class="mb-3 text-muted small">Rombel saat ini: <strong id="transferCurrentClassLabel"></strong></p>
+                            <div class="form-field">
+                                <label for="transferTargetClassGroupId" class="form-label">Rombel tujuan</label>
+                                <select id="transferTargetClassGroupId" name="TargetClassGroupId" class="form-control" required>
+                                    @foreach (var classGroup in options.ClassGroups)
+                                    {
+                                        <option value="@classGroup.Id">@classGroup.Code · @classGroup.Name (Tingkat @classGroup.GradeLevel)</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="form-field">
+                                <label for="transferEffectiveDate" class="form-label">Tanggal Efektif Pindah</label>
+                                <input id="transferEffectiveDate"
+                                       name="EffectiveDate"
+                                       type="date"
+                                       value="@defaultEffectiveDate"
+                                       min="@minYearDate"
+                                       max="@maxYearDate"
+                                       class="form-control"
+                                       required />
+                                <small class="form-text text-muted">Penempatan lama ditutup sehari sebelum tanggal efektif; presensi sebelumnya tetap aman.</small>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                            <button type="submit" class="btn app-primary-button">Proses Pindah Rombel</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal fade" id="closeEnrollmentModal" tabindex="-1" aria-labelledby="closeEnrollmentModalLabel" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content copy-master-modal">
+                    <form asp-controller="Students" asp-action="CloseEnrollment" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" id="closeEnrollmentId" name="enrollmentId" />
+                        <div class="modal-header">
+                            <div>
+                                <p class="panel-kicker">Akhiri keanggotaan rombel</p>
+                                <h2 class="modal-title" id="closeEnrollmentModalLabel">Akhiri Penempatan</h2>
+                            </div>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p class="mb-3">Siswa: <strong id="closeStudentName"></strong></p>
+                            <div class="form-field">
+                                <label for="closeStatus" class="form-label">Alasan / Status Akhir</label>
+                                <select id="closeStatus" name="Status" class="form-control" required>
+                                    <option value="@EnrollmentStatus.Withdrawn">Keluar / Mutasi Keluar</option>
+                                    <option value="@EnrollmentStatus.Graduated">Lulus</option>
+                                </select>
+                            </div>
+                            <div class="form-field">
+                                <label for="closeEndsOn" class="form-label">Tanggal Berakhir</label>
+                                <input id="closeEndsOn"
+                                       name="EndsOn"
+                                       type="date"
+                                       value="@defaultEffectiveDate"
+                                       min="@minYearDate"
+                                       max="@maxYearDate"
+                                       class="form-control"
+                                       required />
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                            <button type="submit" class="btn btn-danger">Akhiri Penempatan</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            document.querySelectorAll('.js-edit-student').forEach(button => {
+                button.addEventListener('click', () => {
+                    document.getElementById('editStudentId').value = button.dataset.studentId || '';
+                    document.getElementById('editNis').value = button.dataset.nis || '';
+                    document.getElementById('editNisn').value = button.dataset.nisn || '';
+                    document.getElementById('editFullName').value = button.dataset.fullName || '';
+                    document.getElementById('editBirthDate').value = button.dataset.birthDate || '';
+                    document.getElementById('editIsActive').checked = button.dataset.isActive === 'true';
+                });
+            });
+
+            document.querySelectorAll('.js-enroll-student').forEach(button => {
+                button.addEventListener('click', () => {
+                    document.getElementById('enrollStudentId').value = button.dataset.studentId || '';
+                    document.getElementById('enrollStudentName').textContent = button.dataset.studentName || '';
+                });
+            });
+
+            document.querySelectorAll('.js-transfer-enrollment').forEach(button => {
+                button.addEventListener('click', () => {
+                    document.getElementById('transferEnrollmentId').value = button.dataset.enrollmentId || '';
+                    document.getElementById('transferStudentName').textContent = button.dataset.studentName || '';
+                    document.getElementById('transferCurrentClassLabel').textContent = button.dataset.currentClassLabel || '';
+
+                    const effectiveInput = document.getElementById('transferEffectiveDate');
+                    if (button.dataset.minDate && effectiveInput) {
+                        effectiveInput.min = button.dataset.minDate;
+                        if (effectiveInput.value && effectiveInput.value < button.dataset.minDate) {
+                            effectiveInput.value = button.dataset.minDate;
+                        }
+                    }
+
+                    const select = document.getElementById('transferTargetClassGroupId');
+                    const currentClassId = button.dataset.currentClassId;
+                    if (select && currentClassId) {
+                        Array.from(select.options).forEach(opt => {
+                            opt.disabled = opt.value === currentClassId;
+                        });
+                        const firstAvailable = Array.from(select.options).find(opt => !opt.disabled);
+                        if (firstAvailable) {
+                            select.value = firstAvailable.value;
+                        }
+                    }
+                });
+            });
+
+            document.querySelectorAll('.js-close-enrollment').forEach(button => {
+                button.addEventListener('click', () => {
+                    document.getElementById('closeEnrollmentId').value = button.dataset.enrollmentId || '';
+                    document.getElementById('closeStudentName').textContent = button.dataset.studentName || '';
+                    const endsOnInput = document.getElementById('closeEndsOn');
+                    if (button.dataset.minDate && endsOnInput) {
+                        endsOnInput.min = button.dataset.minDate;
+                        if (endsOnInput.value && endsOnInput.value < button.dataset.minDate) {
+                            endsOnInput.value = button.dataset.minDate;
+                        }
+                    }
+                });
+            });
+        })();
+    </script>
+}

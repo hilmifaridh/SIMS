@@ -1,8 +1,102 @@
 ﻿@{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "Dashboard";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
-</div>
+<section class="dashboard-page">
+    <header class="dashboard-heading">
+        <div>
+            <p class="page-kicker">Workspace sekolah</p>
+            <h1>Dashboard Ringkas</h1>
+            <p>Ikhtisar aktivitas akademik dan tugas yang perlu ditindaklanjuti.</p>
+        </div>
+        <span class="dashboard-period">@(ViewData["ActiveYearName"] ?? "Belum ada tahun aktif")</span>
+    </header>
+
+    <div class="dashboard-summary-grid">
+        <article class="summary-card">
+            <div class="summary-card-heading">
+                <span class="summary-icon">▦</span>
+                <span>Jadwal Hari Ini</span>
+            </div>
+            <strong class="summary-value">0</strong>
+            <p>Jam pelajaran belum tersedia.</p>
+        </article>
+        <article class="summary-card">
+            <div class="summary-card-heading">
+                <span class="summary-icon">✓</span>
+                <span>Status Presensi &amp; Jurnal</span>
+            </div>
+            <strong class="summary-value">0</strong>
+            <p>Belum ada presensi atau jurnal hari ini.</p>
+        </article>
+        <article class="summary-card">
+            <div class="summary-card-heading">
+                <span class="summary-icon">!</span>
+                <span>Catatan Perwalian</span>
+            </div>
+            <strong class="summary-value">0</strong>
+            <p>Belum ada siswa yang butuh tindak lanjut.</p>
+        </article>
+    </div>
+
+    <div class="dashboard-workspace-grid">
+        <section class="dashboard-panel dashboard-journal-panel">
+            <div class="panel-heading">
+                <div>
+                    <p class="panel-kicker">Jurnal / Agenda Guru</p>
+                    <h2>Area Kerja Harian</h2>
+                </div>
+                <span class="panel-status">Belum ada jadwal</span>
+            </div>
+
+            <div class="journal-tabs" aria-label="Area jurnal guru">
+                <button type="button" class="journal-tab active">Presensi &amp; Jurnal</button>
+                <button type="button" class="journal-tab">Rekap Presensi</button>
+                <button type="button" class="journal-tab">Input &amp; Rekap Nilai</button>
+                <button type="button" class="journal-tab">Catatan Wali</button>
+            </div>
+
+            <div class="journal-empty-state">
+                <span class="empty-state-icon">▤</span>
+                <h3>Mulai dari master akademik</h3>
+                <p>Aktifkan tahun ajaran dan siapkan jadwal mengajar untuk melihat agenda harian guru.</p>
+                <div class="empty-state-actions">
+                    <a asp-controller="SchoolProfile" asp-action="Index" class="btn app-primary-button">Profil Sekolah</a>
+                    <a asp-controller="AcademicYears" asp-action="Index" class="btn btn-outline-secondary">Tahun Ajaran</a>
+                </div>
+            </div>
+        </section>
+
+        <aside class="dashboard-panel dashboard-today-panel">
+            <div class="panel-heading">
+                <div>
+                    <p class="panel-kicker">Hari Ini</p>
+                    <h2>Agenda &amp; Status</h2>
+                </div>
+            </div>
+            <div class="today-list">
+                <div class="today-item">
+                    <span class="today-dot"></span>
+                    <div>
+                        <strong>Jadwal mengajar</strong>
+                        <p>Belum ada jadwal untuk hari ini.</p>
+                    </div>
+                </div>
+                <div class="today-item">
+                    <span class="today-dot muted"></span>
+                    <div>
+                        <strong>Presensi &amp; jurnal</strong>
+                        <p>Belum ada data yang perlu diisi.</p>
+                    </div>
+                </div>
+                <div class="today-item">
+                    <span class="today-dot muted"></span>
+                    <div>
+                        <strong>Tindak lanjut</strong>
+                        <p>Belum ada catatan perwalian.</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+</section>

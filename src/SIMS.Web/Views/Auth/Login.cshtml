@@ -1,0 +1,46 @@
+@model SIMS.Web.Core.Identity.LoginViewModel
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Masuk";
+}
+
+<section class="auth-card" aria-labelledby="login-title">
+    <div class="auth-brand-panel">
+        <div>
+            <span class="auth-mark">SIMS</span>
+            <p class="auth-kicker">Sistem Informasi Manajemen Sekolah</p>
+            <h1>Kelola sekolah dalam satu ruang kerja.</h1>
+            <p class="auth-brand-copy">Akses akademik, keuangan, sarpras, dan administrasi dengan konteks sekolah yang aman.</p>
+        </div>
+        <p class="auth-footer-note">Satu akun dapat memiliki beberapa peran sesuai sekolah.</p>
+    </div>
+
+    <div class="auth-form-panel">
+        <div class="auth-form-wrap">
+            <p class="auth-overline">Selamat datang kembali</p>
+            <h2 id="login-title">Masuk ke SIMS</h2>
+            <p class="auth-subtitle">Gunakan email dan password akun sekolahmu.</p>
+
+            @if (ViewData["StatusMessage"] is string statusMessage)
+            {
+                <div class="alert alert-warning auth-alert" role="status">@statusMessage</div>
+            }
+
+            <form asp-controller="Auth" asp-action="Login" method="post" class="auth-form">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="text-danger auth-validation"></div>
+                <div class="auth-field">
+                    <label asp-for="Email" class="form-label">Email</label>
+                    <input asp-for="Email" class="form-control" autocomplete="username" autofocus placeholder="nama@sekolah.sch.id" />
+                    <span asp-validation-for="Email" class="text-danger"></span>
+                </div>
+                <div class="auth-field">
+                    <label asp-for="Password" class="form-label">Password</label>
+                    <input asp-for="Password" class="form-control" autocomplete="current-password" placeholder="Masukkan password" />
+                    <span asp-validation-for="Password" class="text-danger"></span>
+                </div>
+                <button type="submit" class="btn auth-submit">Masuk</button>
+            </form>
+        </div>
+    </div>
+</section>

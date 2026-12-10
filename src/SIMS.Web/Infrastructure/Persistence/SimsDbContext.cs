@@ -18,6 +18,7 @@ public sealed class SimsDbContext(
 {
     public DbSet<School> Schools => Set<School>();
     public DbSet<SchoolMembership> SchoolMemberships => Set<SchoolMembership>();
+    public DbSet<LoginChallenge> LoginChallenges => Set<LoginChallenge>();
     public DbSet<RoleDefinition> RoleDefinitions => Set<RoleDefinition>();
     public DbSet<PermissionDefinition> PermissionDefinitions => Set<PermissionDefinition>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
@@ -84,6 +85,16 @@ public sealed class SimsDbContext(
             entity.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasQueryFilter(x => requestContext.SchoolId != null && x.SchoolId == requestContext.SchoolId);
+        });
+
+        builder.Entity<LoginChallenge>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.TokenHash).HasMaxLength(64).IsRequired();
+            entity.HasIndex(x => x.TokenHash).IsUnique();
+            entity.HasIndex(x => new { x.UserId, x.ExpiresAtUtc });
+            entity.HasOne(x => x.User).WithMany()
+                .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 
@@ -374,6 +385,11 @@ public sealed class SimsDbContext(
 
     private void ValidateSchoolBoundary()
     {
+        if (requestContext.IsTrustedSystemOperation)
+        {
+            return;
+        }
+
         foreach (var entry in ChangeTracker.Entries().Where(x =>
                  x.Entity is ISchoolOwned && (x.State is EntityState.Added or EntityState.Modified)))
         {

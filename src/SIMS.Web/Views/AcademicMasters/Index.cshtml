@@ -1,0 +1,315 @@
+@model SIMS.Web.Controllers.AcademicMasterPageViewModel
+@{
+    ViewData["Title"] = "Rombel & Mata Pelajaran";
+}
+
+<section class="dashboard-page">
+    <header class="dashboard-heading">
+        <div>
+            <p class="page-kicker">Master akademik</p>
+            <h1>Rombel &amp; Mata Pelajaran</h1>
+            <p>Siapkan struktur kelas dan mata pelajaran untuk tahun ajaran aktif.</p>
+        </div>
+        <span class="dashboard-period">@(ViewData["ActiveYearName"] ?? "Belum ada tahun aktif")</span>
+    </header>
+
+    @if (TempData["StatusMessage"] is string statusMessage)
+    {
+        <div class="alert alert-success app-alert" role="status">@statusMessage</div>
+    }
+    @if (TempData["ErrorMessage"] is string errorMessage)
+    {
+        <div class="alert alert-danger app-alert" role="alert">@errorMessage</div>
+    }
+
+    @if (Model.CanEditBeforeYearStarts && Model.PreviousAcademicYears.Count > 0)
+    {
+        <section class="dashboard-panel copy-master-panel">
+            <div>
+                <p class="panel-kicker">Percepat setup</p>
+                <h2>Copy dari tahun ajaran sebelumnya</h2>
+                <p>Pilih tahun sumber lalu tentukan rombel dan mata pelajaran yang akan disalin.</p>
+            </div>
+            <button type="button" class="btn app-primary-button" data-bs-toggle="modal" data-bs-target="#copyMasterModal">
+                Pilih Master untuk Disalin
+            </button>
+        </section>
+
+        <div class="modal fade" id="copyMasterModal" tabindex="-1" aria-labelledby="copyMasterModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                <div class="modal-content copy-master-modal">
+                    <form asp-controller="AcademicMasters" asp-action="CopyFromAcademicYear" method="post">
+                        @Html.AntiForgeryToken()
+                        <div class="modal-header">
+                            <div>
+                                <p class="panel-kicker">Copy master</p>
+                                <h2 class="modal-title" id="copyMasterModalLabel">Pilih Rombel &amp; Mata Pelajaran</h2>
+                            </div>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="form-field">
+                                <label for="copySourceYear" class="form-label">Tahun sumber</label>
+                                <select id="copySourceYear" name="sourceAcademicYearId" class="form-control" required>
+                                    @foreach (var year in Model.PreviousAcademicYears)
+                                    {
+                                        <option value="@year.Id">@year.Name (@year.StartsOn.ToString("dd MMM yyyy") - @year.EndsOn.ToString("dd MMM yyyy"))</option>
+                                    }
+                                </select>
+                            </div>
+
+                            @foreach (var source in Model.CopySources)
+                            {
+                                var sourceYear = Model.PreviousAcademicYears.Single(y => y.Id == source.AcademicYearId);
+                                <div class="copy-source-section" data-source-year="@source.AcademicYearId">
+                                    <div class="copy-source-heading">
+                                        <div>
+                                            <strong>@sourceYear.Name</strong>
+                                            <small>@source.ClassGroups.Count rombel, @source.Subjects.Count mata pelajaran</small>
+                                        </div>
+                                    </div>
+
+                                    <div class="copy-selection-section">
+                                        <div class="copy-selection-heading">
+                                            <h3>Rombel</h3>
+                                            <button type="button" class="btn btn-link btn-sm select-all-button" data-target="classGroupIds" data-source="@source.AcademicYearId">Pilih Semua</button>
+                                        </div>
+                                        @if (source.ClassGroups.Count == 0)
+                                        {
+                                            <p class="copy-empty">Tidak ada rombel pada tahun ini.</p>
+                                        }
+                                        else
+                                        {
+                                            <div class="copy-item-grid">
+                                                @foreach (var classGroup in source.ClassGroups)
+                                                {
+                                                    <label class="copy-check-item">
+                                                        <input type="checkbox" name="classGroupIds" value="@classGroup.Id" data-source="@source.AcademicYearId" />
+                                                        <span><strong>@classGroup.Code</strong><small>@classGroup.Name · Tingkat @classGroup.GradeLevel</small></span>
+                                                    </label>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+
+                                    <div class="copy-selection-section">
+                                        <div class="copy-selection-heading">
+                                            <h3>Mata Pelajaran</h3>
+                                            <button type="button" class="btn btn-link btn-sm select-all-button" data-target="subjectIds" data-source="@source.AcademicYearId">Pilih Semua</button>
+                                        </div>
+                                        @if (source.Subjects.Count == 0)
+                                        {
+                                            <p class="copy-empty">Tidak ada mata pelajaran pada tahun ini.</p>
+                                        }
+                                        else
+                                        {
+                                            <div class="copy-item-grid">
+                                                @foreach (var subject in source.Subjects)
+                                                {
+                                                    <label class="copy-check-item">
+                                                        <input type="checkbox" name="subjectIds" value="@subject.Id" data-source="@source.AcademicYearId" />
+                                                        <span><strong>@subject.Code</strong><small>@subject.Name</small></span>
+                                                    </label>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                            <button type="submit" class="btn app-primary-button">Copy Item Terpilih</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    }
+    else if (!Model.CanEditBeforeYearStarts)
+    {
+        <div class="alert alert-warning app-alert">Tahun ajaran sudah dimulai. Rombel dan mata pelajaran hanya dapat dilihat.</div>
+    }
+
+    <div class="academic-master-grid">
+        <section class="dashboard-panel">
+            <div class="panel-heading">
+                <div>
+                    <p class="panel-kicker">Struktur kelas</p>
+                    <h2>Rombel</h2>
+                </div>
+                <span class="panel-status">@Model.ClassGroups.Count kelas</span>
+            </div>
+
+            @if (Model.ClassGroups.Count == 0)
+            {
+                <div class="empty-state">
+                    <strong>Belum ada rombel.</strong>
+                    <span>Tambahkan rombel atau copy dari tahun sebelumnya.</span>
+                </div>
+            }
+            else
+            {
+                <div class="master-list">
+                    @foreach (var classGroup in Model.ClassGroups)
+                    {
+                        <article class="master-row">
+                            <span class="master-code">@classGroup.Code</span>
+                            <div>
+                                <strong>@classGroup.Name</strong>
+                                <small>Tingkat @classGroup.GradeLevel</small>
+                            </div>
+                            @if (Model.CanEditBeforeYearStarts)
+                            {
+                                <details class="master-edit">
+                                    <summary>Edit</summary>
+                                    <form asp-controller="AcademicMasters" asp-action="UpdateClassGroup" method="post" class="master-edit-form">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@classGroup.Id" />
+                                        <input name="Code" value="@classGroup.Code" class="form-control" maxlength="40" aria-label="Kode rombel" />
+                                        <input name="Name" value="@classGroup.Name" class="form-control" maxlength="100" aria-label="Nama rombel" />
+                                        <input name="GradeLevel" value="@classGroup.GradeLevel" type="number" min="1" max="99" class="form-control" aria-label="Tingkat" />
+                                        <button type="submit" class="btn btn-outline-success btn-sm">Simpan</button>
+                                    </form>
+                                </details>
+                                <form asp-controller="AcademicMasters" asp-action="DeleteClassGroup" method="post" class="master-delete-form">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@classGroup.Id" />
+                                    <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Hapus rombel ini?');">Hapus</button>
+                                </form>
+                            }
+                        </article>
+                    }
+                </div>
+            }
+
+            @if (Model.CanEditBeforeYearStarts)
+            {
+                <form asp-controller="AcademicMasters" asp-action="CreateClassGroup" method="post" class="master-form">
+                    @Html.AntiForgeryToken()
+                    <div class="form-field">
+                        <label for="ClassCode" class="form-label">Kode Rombel</label>
+                        <input id="ClassCode" name="Code" class="form-control" placeholder="Contoh: X-A" maxlength="40" />
+                    </div>
+                    <div class="form-field">
+                        <label for="ClassName" class="form-label">Nama Rombel</label>
+                        <input id="ClassName" name="Name" class="form-control" placeholder="Contoh: X-A" maxlength="100" />
+                    </div>
+                    <div class="form-field">
+                        <label for="GradeLevel" class="form-label">Tingkat</label>
+                        <input id="GradeLevel" name="GradeLevel" type="number" min="1" max="99" class="form-control" placeholder="10" />
+                    </div>
+                    <button type="submit" class="btn app-primary-button">Tambah Rombel</button>
+                </form>
+            }
+        </section>
+
+        <section class="dashboard-panel">
+            <div class="panel-heading">
+                <div>
+                    <p class="panel-kicker">Struktur mapel</p>
+                    <h2>Mata Pelajaran</h2>
+                </div>
+                <span class="panel-status">@Model.Subjects.Count mapel</span>
+            </div>
+
+            @if (Model.Subjects.Count == 0)
+            {
+                <div class="empty-state">
+                    <strong>Belum ada mata pelajaran.</strong>
+                    <span>Tambahkan mata pelajaran atau copy dari tahun sebelumnya.</span>
+                </div>
+            }
+            else
+            {
+                <div class="master-list">
+                    @foreach (var subject in Model.Subjects)
+                    {
+                        <article class="master-row">
+                            <span class="master-code">@subject.Code</span>
+                            <div>
+                                <strong>@subject.Name</strong>
+                                <small>Kode @subject.Code</small>
+                            </div>
+                            @if (Model.CanEditBeforeYearStarts)
+                            {
+                                <details class="master-edit">
+                                    <summary>Edit</summary>
+                                    <form asp-controller="AcademicMasters" asp-action="UpdateSubject" method="post" class="master-edit-form">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@subject.Id" />
+                                        <input name="Code" value="@subject.Code" class="form-control" maxlength="40" aria-label="Kode mata pelajaran" />
+                                        <input name="Name" value="@subject.Name" class="form-control" maxlength="160" aria-label="Nama mata pelajaran" />
+                                        <button type="submit" class="btn btn-outline-success btn-sm">Simpan</button>
+                                    </form>
+                                </details>
+                                <form asp-controller="AcademicMasters" asp-action="DeleteSubject" method="post" class="master-delete-form">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@subject.Id" />
+                                    <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Hapus mata pelajaran ini?');">Hapus</button>
+                                </form>
+                            }
+                        </article>
+                    }
+                </div>
+            }
+
+            @if (Model.CanEditBeforeYearStarts)
+            {
+                <form asp-controller="AcademicMasters" asp-action="CreateSubject" method="post" class="master-form">
+                    @Html.AntiForgeryToken()
+                    <div class="form-field">
+                        <label for="SubjectCode" class="form-label">Kode Mapel</label>
+                        <input id="SubjectCode" name="Code" class="form-control" placeholder="Contoh: MAT" maxlength="40" />
+                    </div>
+                    <div class="form-field">
+                        <label for="SubjectName" class="form-label">Nama Mata Pelajaran</label>
+                        <input id="SubjectName" name="Name" class="form-control" placeholder="Contoh: Matematika" maxlength="160" />
+                    </div>
+                    <button type="submit" class="btn app-primary-button">Tambah Mata Pelajaran</button>
+                </form>
+            }
+        </section>
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        (() => {
+            const sourceSelect = document.getElementById('copySourceYear');
+            if (!sourceSelect) {
+                return;
+            }
+
+            const sourceSections = Array.from(document.querySelectorAll('.copy-source-section'));
+            const syncSource = () => {
+                const selectedYear = sourceSelect.value;
+                sourceSections.forEach(section => {
+                    const isSelected = section.dataset.sourceYear === selectedYear;
+                    section.hidden = !isSelected;
+                    section.querySelectorAll('input[type="checkbox"]').forEach(input => {
+                        input.disabled = !isSelected;
+                    });
+                });
+            };
+
+            sourceSelect.addEventListener('change', syncSource);
+            document.querySelectorAll('.select-all-button').forEach(button => {
+                button.addEventListener('click', () => {
+                    const sourceYear = button.dataset.source;
+                    const targetName = button.dataset.target;
+                    const section = sourceSections.find(item => item.dataset.sourceYear === sourceYear);
+                    if (!section) {
+                        return;
+                    }
+
+                    section.querySelectorAll(`input[name="${targetName}"]`).forEach(input => {
+                        input.checked = true;
+                    });
+                });
+            });
+
+            syncSource();
+        })();
+    </script>
+}

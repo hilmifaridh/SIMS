@@ -369,6 +369,36 @@ namespace SIMS.Web.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("SIMS.Web.Core.Identity.LoginChallenge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "ExpiresAtUtc");
+
+                    b.ToTable("LoginChallenges");
+                });
+
             modelBuilder.Entity("SIMS.Web.Core.Identity.SchoolMembership", b =>
                 {
                     b.Property<Guid>("Id")
@@ -938,6 +968,17 @@ namespace SIMS.Web.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("RoleAssignment");
+                });
+
+            modelBuilder.Entity("SIMS.Web.Core.Identity.LoginChallenge", b =>
+                {
+                    b.HasOne("SIMS.Web.Core.Identity.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("SIMS.Web.Core.Identity.SchoolMembership", b =>

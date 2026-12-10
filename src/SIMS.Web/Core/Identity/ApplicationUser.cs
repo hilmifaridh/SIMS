@@ -19,3 +19,13 @@ public sealed class SchoolMembership : ISchoolOwned
     public School School { get; set; } = null!;
     public ApplicationUser User { get; set; } = null!;
 }
+
+public sealed class LoginChallenge
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid UserId { get; set; }
+    public string TokenHash { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAtUtc { get; set; }
+    public DateTimeOffset ExpiresAtUtc { get; set; }
+    public ApplicationUser User { get; set; } = null!;
+}

@@ -1,47 +1,93 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+}
+<!DOCTYPE html>
+<html lang="id">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - SIMS.Web</title>
-    <script type="importmap"></script>
+    <title>@ViewData["Title"] - SIMS</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/SIMS.Web.styles.css" asp-append-version="true" />
 </head>
-<body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">SIMS.Web</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                        </li>
-                    </ul>
+<body class="workspace-page">
+    <div class="workspace-shell">
+        <aside class="workspace-sidebar">
+            <a class="workspace-brand" asp-controller="Home" asp-action="Index">
+                <span class="workspace-brand-mark">S</span>
+                <span>
+                    <strong>SIMS</strong>
+                    <small>Sistem Informasi Sekolah</small>
+                </span>
+            </a>
+
+            <nav class="workspace-nav" aria-label="Menu utama">
+                <a class="workspace-nav-link @(currentController == "Home" ? "active" : string.Empty)" asp-controller="Home" asp-action="Index">
+                    <span class="nav-icon">⌂</span><span>Dashboard</span>
+                </a>
+                <a class="workspace-nav-link" href="#">
+                    <span class="nav-icon">▤</span><span>Jurnal Guru</span>
+                </a>
+                <a class="workspace-nav-link @(currentController == "AcademicYears" ? "active" : string.Empty)" asp-controller="AcademicYears" asp-action="Index">
+                    <span class="nav-icon">▦</span><span>Tahun Ajaran</span>
+                </a>
+                <a class="workspace-nav-link @(currentController == "AcademicMasters" ? "active" : string.Empty)" asp-controller="AcademicMasters" asp-action="Index">
+                    <span class="nav-icon">▤</span><span>Rombel &amp; Mapel</span>
+                </a>
+                <a class="workspace-nav-link @(currentController == "Students" ? "active" : string.Empty)" asp-controller="Students" asp-action="Index">
+                    <span class="nav-icon">♙</span><span>Siswa &amp; Enrollment</span>
+                </a>
+                <a class="workspace-nav-link" href="#">
+                    <span class="nav-icon">▣</span><span>Sarpras &amp; Lab</span>
+                </a>
+                <a class="workspace-nav-link" href="#">
+                    <span class="nav-icon">▥</span><span>Perpustakaan</span>
+                </a>
+                <a class="workspace-nav-link" href="#">
+                    <span class="nav-icon">◫</span><span>Bendahara</span>
+                </a>
+                <a class="workspace-nav-link" href="#">
+                    <span class="nav-icon">▤</span><span>Tata Usaha</span>
+                </a>
+                <a class="workspace-nav-link @(currentController == "SchoolProfile" ? "active" : string.Empty)" asp-controller="SchoolProfile" asp-action="Index">
+                    <span class="nav-icon">⚙</span><span>Profil &amp; Operator</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-account">
+                <span class="account-avatar">@((User.Identity?.Name ?? "S")[0])</span>
+                <div>
+                    <strong>@(User.Identity?.Name ?? "Pengguna")</strong>
+                    <small>@(ViewData["RoleNames"] ?? "Administrator")</small>
                 </div>
             </div>
-        </nav>
-    </header>
-    <div class="container">
-        <main role="main" class="pb-3">
-            @RenderBody()
-        </main>
+        </aside>
+
+        <div class="workspace-main">
+            <header class="workspace-topbar">
+                <div>
+                    <p class="topbar-context">Tahun Ajaran <strong>@(ViewData["ActiveYearName"] ?? "Belum diaktifkan")</strong></p>
+                    <span class="topbar-school">@(ViewData["SchoolName"] ?? "Sekolah")</span>
+                </div>
+                <div class="topbar-actions">
+                    <button type="button" class="role-switcher" aria-label="Peran aktif">
+                        <span>Role aktif</span>
+                        <strong>@(ViewData["RoleNames"] ?? "Administrator")</strong>
+                        <span aria-hidden="true">⌄</span>
+                    </button>
+                    <form asp-controller="Auth" asp-action="Logout" method="post">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="icon-button" title="Keluar" aria-label="Keluar">↪</button>
+                    </form>
+                </div>
+            </header>
+
+            <main class="workspace-content">
+                @RenderBody()
+            </main>
+        </div>
     </div>
 
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - SIMS.Web - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-        </div>
-    </footer>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>

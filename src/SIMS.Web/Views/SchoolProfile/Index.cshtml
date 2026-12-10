@@ -1,0 +1,45 @@
+@model SIMS.Web.Modules.Onboarding.SchoolProfileRequest
+@{
+    ViewData["Title"] = "Profil Sekolah";
+}
+
+<section class="app-page">
+    <header class="page-header">
+        <div>
+            <p class="page-kicker">Onboarding sekolah</p>
+            <h1>Profil Sekolah</h1>
+            <p>Lengkapi identitas utama yang digunakan pada seluruh modul SIMS.</p>
+        </div>
+    </header>
+
+    @if (TempData["StatusMessage"] is string statusMessage)
+    {
+        <div class="alert alert-success app-alert" role="status">@statusMessage</div>
+    }
+
+    <form asp-controller="SchoolProfile" asp-action="Update" method="post" class="app-form">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+        <div class="form-grid">
+            <div class="form-field form-field-wide">
+                <label asp-for="Name" class="form-label">Nama Sekolah</label>
+                <input asp-for="Name" class="form-control" placeholder="Contoh: SMK Generasi Baru" />
+                <span asp-validation-for="Name" class="text-danger"></span>
+            </div>
+            <div class="form-field">
+                <label asp-for="Npsn" class="form-label">NPSN</label>
+                <input asp-for="Npsn" class="form-control" inputmode="numeric" maxlength="8" placeholder="8 digit" />
+                <span asp-validation-for="Npsn" class="text-danger"></span>
+            </div>
+            <div class="form-field">
+                <label asp-for="TimeZoneId" class="form-label">Zona Waktu</label>
+                <input asp-for="TimeZoneId" class="form-control" placeholder="Asia/Jakarta" />
+                <span asp-validation-for="TimeZoneId" class="text-danger"></span>
+                <small class="form-text">Gunakan Asia/Jakarta, Asia/Makassar, Asia/Jayapura, atau WIB/WITA/WIT.</small>
+            </div>
+        </div>
+
+        <button type="submit" class="btn app-primary-button">Simpan Profil</button>
+    </form>
+</section>
