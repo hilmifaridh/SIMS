@@ -1,23 +1,48 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SIMS.Web.Core.Authorization;
 using SIMS.Web.Modules.Academics;
 
 namespace SIMS.Web.Controllers;
 
 [Authorize]
-public sealed class AcademicMastersController(IAcademicMasterService academicMasterService) : Controller
+public sealed class AcademicMastersController(
+    IAcademicMasterService academicMasterService,
+    IAccessControlService accessControl) : Controller
 {
     [HttpGet]
-    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    public async Task<IActionResult> Index(int classPage = 1, int subjectPage = 1, CancellationToken cancellationToken = default)
     {
         try
         {
-            var classGroups = await academicMasterService.GetClassGroupsAsync(cancellationToken);
-            var subjects = await academicMasterService.GetSubjectsAsync(cancellationToken);
+            const int pageSize = 10;
+            var allClassGroups = await academicMasterService.GetClassGroupsAsync(cancellationToken);
+            var allSubjects = await academicMasterService.GetSubjectsAsync(cancellationToken);
             var previousYears = await academicMasterService.GetPreviousAcademicYearsAsync(cancellationToken);
             var copySources = await academicMasterService.GetCopySourcesAsync(cancellationToken);
             var canEdit = await academicMasterService.CanEditBeforeYearStartsAsync(cancellationToken);
-            return View(new AcademicMasterPageViewModel(classGroups, subjects, previousYears, copySources, canEdit));
+            var canManageClasses = await accessControl.IsAllowedAsync("academic.class.manage", new AccessTarget(), cancellationToken);
+            var canManageSubjects = await accessControl.IsAllowedAsync("academic.subject.manage", new AccessTarget(), cancellationToken);
+
+            var classTotalPages = Math.Max(1, (int)Math.Ceiling(allClassGroups.Count / (double)pageSize));
+            classPage = Math.Clamp(classPage, 1, classTotalPages);
+            var subjectTotalPages = Math.Max(1, (int)Math.Ceiling(allSubjects.Count / (double)pageSize));
+            subjectPage = Math.Clamp(subjectPage, 1, subjectTotalPages);
+
+            return View(new AcademicMasterPageViewModel(
+                allClassGroups.Skip((classPage - 1) * pageSize).Take(pageSize).ToArray(),
+                allSubjects.Skip((subjectPage - 1) * pageSize).Take(pageSize).ToArray(),
+                previousYears,
+                copySources,
+                canEdit,
+                classPage,
+                classTotalPages,
+                allClassGroups.Count,
+                subjectPage,
+                subjectTotalPages,
+                allSubjects.Count,
+                canManageClasses,
+                canManageSubjects));
         }
         catch (InvalidOperationException exception)
         {
@@ -188,4 +213,12 @@ public sealed record AcademicMasterPageViewModel(
     IReadOnlyList<SubjectViewModel> Subjects,
     IReadOnlyList<AcademicYearOptionViewModel> PreviousAcademicYears,
     IReadOnlyList<AcademicMasterCopySourceViewModel> CopySources,
-    bool CanEditBeforeYearStarts);
+    bool CanEditBeforeYearStarts,
+    int ClassPage = 1,
+    int ClassTotalPages = 1,
+    int ClassTotalItems = 0,
+    int SubjectPage = 1,
+    int SubjectTotalPages = 1,
+    int SubjectTotalItems = 0,
+    bool CanManageClasses = false,
+    bool CanManageSubjects = false);

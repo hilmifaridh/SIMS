@@ -1,17 +1,28 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SIMS.Web.Core.Authorization;
 using SIMS.Web.Modules.Onboarding;
 
 namespace SIMS.Web.Controllers;
 
 [Authorize]
-public sealed class AcademicYearsController(IAcademicYearService academicYearService) : Controller
+public sealed class AcademicYearsController(
+    IAcademicYearService academicYearService,
+    IAccessControlService accessControl) : Controller
 {
     [HttpGet]
-    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    public async Task<IActionResult> Index(int page = 1, CancellationToken cancellationToken = default)
     {
-        var academicYears = await academicYearService.GetAllAsync(cancellationToken);
-        return View(academicYears);
+        const int pageSize = 10;
+        var allYears = await academicYearService.GetAllAsync(cancellationToken);
+        var totalItems = allYears.Count;
+        var totalPages = Math.Max(1, (int)Math.Ceiling(totalItems / (double)pageSize));
+        page = Math.Clamp(page, 1, totalPages);
+        ViewData["Page"] = page;
+        ViewData["TotalPages"] = totalPages;
+        ViewData["TotalItems"] = totalItems;
+        ViewData["CanManage"] = await accessControl.IsAllowedAsync("academic.year.manage", new AccessTarget(), cancellationToken);
+        return View(allYears.Skip((page - 1) * pageSize).Take(pageSize).ToArray());
     }
 
     [HttpPost]
@@ -86,6 +97,7 @@ public sealed class AcademicYearsController(IAcademicYearService academicYearSer
     {
         var academicYears = await academicYearService.GetAllAsync(cancellationToken);
         ViewData["Form"] = request;
+        ViewData["CanManage"] = await accessControl.IsAllowedAsync("academic.year.manage", new AccessTarget(), cancellationToken);
         return View("Index", academicYears);
     }
 }

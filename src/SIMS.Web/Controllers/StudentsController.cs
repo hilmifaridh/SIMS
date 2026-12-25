@@ -19,6 +19,7 @@ public sealed class StudentsController(
         string? search,
         Guid? classGroupId,
         bool includeInactive = false,
+        int page = 1,
         CancellationToken cancellationToken = default)
     {
         StudentImportResult? importResult = null;
@@ -29,10 +30,16 @@ public sealed class StudentsController(
 
         try
         {
-            var students = await studentEnrollmentService.GetStudentsAsync(search, classGroupId, includeInactive, cancellationToken);
+            const int pageSize = 10;
+            var allStudents = await studentEnrollmentService.GetStudentsAsync(search, classGroupId, includeInactive, cancellationToken);
+            var totalItems = allStudents.Count;
+            var totalPages = Math.Max(1, (int)Math.Ceiling(totalItems / (double)pageSize));
+            page = Math.Clamp(page, 1, totalPages);
+            var pagedStudents = allStudents.Skip((page - 1) * pageSize).Take(pageSize).ToArray();
+
             var options = await studentEnrollmentService.GetPageOptionsAsync(cancellationToken);
             var canManage = await accessControl.IsAllowedAsync("academic.student.manage", new AccessTarget(), cancellationToken);
-            return View(new StudentsPageViewModel(students, options, search, classGroupId, includeInactive, canManage, importResult));
+            return View(new StudentsPageViewModel(pagedStudents, options, search, classGroupId, includeInactive, canManage, importResult, page, totalPages, totalItems));
         }
         catch (UnauthorizedAccessException)
         {
@@ -238,4 +245,7 @@ public sealed record StudentsPageViewModel(
     Guid? ClassGroupId,
     bool IncludeInactive,
     bool CanManage,
-    StudentImportResult? ImportResult = null);
+    StudentImportResult? ImportResult = null,
+    int Page = 1,
+    int TotalPages = 1,
+    int TotalItems = 0);

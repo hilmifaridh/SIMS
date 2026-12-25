@@ -1,0 +1,125 @@
+@using SIMS.Web.Modules.Attendance
+@model AttendanceSheetViewModel
+@{
+    ViewData["Title"] = $"Presensi {Model.Session.ClassGroupCode}";
+    var s = Model.Session;
+    var alreadyRecorded = s.AttendanceCount > 0;
+}
+
+<section class="dashboard-page">
+    <header class="dashboard-heading">
+        <div>
+            <p class="page-kicker">Presensi &amp; jurnal guru</p>
+            <h1>@s.ClassGroupCode · @s.SubjectName</h1>
+            <p>
+                @s.SessionDate.ToString("dd MMM yyyy") · Sesi @s.SessionNumber (@s.StartsAt.ToString("HH:mm") - @s.EndsAt.ToString("HH:mm")) ·
+                Guru: <strong>@s.TeacherName</strong>
+            </p>
+        </div>
+        <div class="module-toolbar-actions">
+            <a asp-controller="TeachingSessions" asp-action="Index" class="btn btn-outline-secondary btn-sm">← Kembali ke Jadwal</a>
+        </div>
+    </header>
+
+    @if (TempData["StatusMessage"] is string statusMessage)
+    {
+        <div class="alert alert-success app-alert" role="status">@statusMessage</div>
+    }
+    @if (TempData["ErrorMessage"] is string errorMessage)
+    {
+        <div class="alert alert-danger app-alert" role="alert">@errorMessage</div>
+    }
+    @if (s.Status == TeachingSessionStatus.Cancelled)
+    {
+        <div class="alert alert-warning app-alert">Sesi ini berstatus dibatalkan sehingga presensi tidak dapat diisi.</div>
+    }
+    else if (alreadyRecorded)
+    {
+        <div class="alert alert-info app-alert">Presensi untuk sesi ini sudah tercatat (@s.AttendanceCount siswa).</div>
+    }
+
+    <section class="dashboard-panel">
+        <div class="panel-heading">
+            <div>
+                <p class="panel-kicker">Daftar hadir siswa</p>
+                <h2>@s.ClassGroupName</h2>
+            </div>
+            <div class="module-toolbar-actions">
+                <span class="panel-status">@Model.Students.Count siswa</span>
+                @if (Model.CanRecord && !alreadyRecorded && Model.Students.Count > 0)
+                {
+                    <button type="button" id="markAllPresentBtn" class="btn btn-outline-success btn-sm">Hadir Semua</button>
+                }
+            </div>
+        </div>
+
+        @if (Model.Students.Count == 0)
+        {
+            <div class="empty-state">
+                <strong>Belum ada siswa terdaftar di rombel ini pada tanggal @s.SessionDate.ToString("dd MMM yyyy").</strong>
+                <span>Tempatkan siswa terlebih dahulu melalui menu <a asp-controller="Students" asp-action="Index">Siswa &amp; Enrollment</a>.</span>
+            </div>
+        }
+        else
+        {
+            <form asp-controller="Attendance" asp-action="Record" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="teachingSessionId" value="@s.Id" />
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th style="width: 110px;">NIS</th>
+                                <th>Nama Siswa</th>
+                                <th style="width: 170px;">Status</th>
+                                <th>Catatan (opsional)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 0; i < Model.Students.Count; i++)
+                            {
+                                var st = Model.Students[i];
+                                var selectedStatus = st.Status ?? AttendanceStatus.Present;
+                                <tr>
+                                    <td>
+                                        <span class="master-code">@st.LocalStudentNumber</span>
+                                        <input type="hidden" name="rows[@i].EnrollmentId" value="@st.EnrollmentId" />
+                                    </td>
+                                    <td><strong>@st.FullName</strong></td>
+                                    <td>
+                                        <select name="rows[@i].Status" class="form-select form-select-sm js-attendance-status" disabled="@(!Model.CanRecord || alreadyRecorded)">
+                                            <option value="@AttendanceStatus.Present" selected="@(selectedStatus == AttendanceStatus.Present)">Hadir</option>
+                                            <option value="@AttendanceStatus.Sick" selected="@(selectedStatus == AttendanceStatus.Sick)">Sakit</option>
+                                            <option value="@AttendanceStatus.Permission" selected="@(selectedStatus == AttendanceStatus.Permission)">Izin</option>
+                                            <option value="@AttendanceStatus.Absent" selected="@(selectedStatus == AttendanceStatus.Absent)">Alpa</option>
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <input name="rows[@i].Note" value="@st.Note" class="form-control form-control-sm" maxlength="500" placeholder="Keterangan..." disabled="@(!Model.CanRecord || alreadyRecorded)" />
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                @if (Model.CanRecord && !alreadyRecorded)
+                {
+                    <div class="d-flex justify-content-end mt-3">
+                        <button type="submit" class="btn app-primary-button btn-sm">Simpan Presensi</button>
+                    </div>
+                }
+            </form>
+        }
+    </section>
+</section>
+
+@section Scripts {
+    <script>
+        document.getElementById('markAllPresentBtn')?.addEventListener('click', () => {
+            document.querySelectorAll('.js-attendance-status').forEach(select => {
+                select.value = 'Present';
+            });
+        });
+    </script>
+}

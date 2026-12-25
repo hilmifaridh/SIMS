@@ -10,6 +10,7 @@ using SIMS.Web.Infrastructure.Mvc;
 using SIMS.Web.Modules.Attendance;
 using SIMS.Web.Modules.Onboarding;
 using SIMS.Web.Modules.Academics;
+using SIMS.Web.Modules.Staff;
 
 var bootstrapSchoolCommand = args.Contains("--bootstrap-school", StringComparer.Ordinal);
 var applicationArgs = bootstrapSchoolCommand
@@ -26,11 +27,14 @@ builder.Services.AddScoped<ICurrentRequestContext>(services => bootstrapSchoolCo
     : new CurrentRequestContext(services.GetRequiredService<IHttpContextAccessor>()));
 builder.Services.AddScoped<IAccessControlService, AccessControlService>();
 builder.Services.AddScoped<IAttendanceService, AttendanceService>();
+builder.Services.AddScoped<ITeachingSessionService, TeachingSessionService>();
 builder.Services.AddScoped<SchoolProvisioningService>();
 builder.Services.AddScoped<ISchoolProfileService, SchoolProfileService>();
 builder.Services.AddScoped<IAcademicYearService, AcademicYearService>();
 builder.Services.AddScoped<IAcademicMasterService, AcademicMasterService>();
 builder.Services.AddScoped<IStudentEnrollmentService, StudentEnrollmentService>();
+builder.Services.AddScoped<IStaffService, StaffService>();
+builder.Services.AddScoped<ITeachingAssignmentService, TeachingAssignmentService>();
 builder.Services.AddScoped<IActiveSchoolMembershipValidator, ActiveSchoolMembershipValidator>();
 builder.Services.AddSingleton(TimeProvider.System);
 

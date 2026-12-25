@@ -1,5 +1,7 @@
 @{
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+    var permissions = ViewData["Permissions"] as HashSet<string> ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    bool HasAny(params string[] codes) => codes.Any(c => permissions.Contains(c));
 }
 <!DOCTYPE html>
 <html lang="id">
@@ -25,33 +27,72 @@
                 <a class="workspace-nav-link @(currentController == "Home" ? "active" : string.Empty)" asp-controller="Home" asp-action="Index">
                     <span class="nav-icon">⌂</span><span>Dashboard</span>
                 </a>
-                <a class="workspace-nav-link" href="#">
-                    <span class="nav-icon">▤</span><span>Jurnal Guru</span>
-                </a>
-                <a class="workspace-nav-link @(currentController == "AcademicYears" ? "active" : string.Empty)" asp-controller="AcademicYears" asp-action="Index">
-                    <span class="nav-icon">▦</span><span>Tahun Ajaran</span>
-                </a>
-                <a class="workspace-nav-link @(currentController == "AcademicMasters" ? "active" : string.Empty)" asp-controller="AcademicMasters" asp-action="Index">
-                    <span class="nav-icon">▤</span><span>Rombel &amp; Mapel</span>
-                </a>
-                <a class="workspace-nav-link @(currentController == "Students" ? "active" : string.Empty)" asp-controller="Students" asp-action="Index">
-                    <span class="nav-icon">♙</span><span>Siswa &amp; Enrollment</span>
-                </a>
-                <a class="workspace-nav-link" href="#">
-                    <span class="nav-icon">▣</span><span>Sarpras &amp; Lab</span>
-                </a>
-                <a class="workspace-nav-link" href="#">
-                    <span class="nav-icon">▥</span><span>Perpustakaan</span>
-                </a>
-                <a class="workspace-nav-link" href="#">
-                    <span class="nav-icon">◫</span><span>Bendahara</span>
-                </a>
-                <a class="workspace-nav-link" href="#">
-                    <span class="nav-icon">▤</span><span>Tata Usaha</span>
-                </a>
-                <a class="workspace-nav-link @(currentController == "SchoolProfile" ? "active" : string.Empty)" asp-controller="SchoolProfile" asp-action="Index">
-                    <span class="nav-icon">⚙</span><span>Profil &amp; Operator</span>
-                </a>
+                @if (HasAny("jurnal.presensi.read", "jurnal.mengajar.read", "jurnal.nilai.read", "academic.assignment.read", "academic.assignment.manage"))
+                {
+                    <a class="workspace-nav-link @(currentController == "TeachingSessions" || currentController == "Attendance" ? "active" : string.Empty)" asp-controller="TeachingSessions" asp-action="Index">
+                        <span class="nav-icon">▤</span><span>Jadwal &amp; Presensi</span>
+                    </a>
+                }
+                @if (HasAny("academic.year.read", "academic.year.manage"))
+                {
+                    <a class="workspace-nav-link @(currentController == "AcademicYears" ? "active" : string.Empty)" asp-controller="AcademicYears" asp-action="Index">
+                        <span class="nav-icon">▦</span><span>Tahun Ajaran</span>
+                    </a>
+                }
+                @if (HasAny("academic.class.read", "academic.class.manage", "academic.subject.read", "academic.subject.manage"))
+                {
+                    <a class="workspace-nav-link @(currentController == "AcademicMasters" ? "active" : string.Empty)" asp-controller="AcademicMasters" asp-action="Index">
+                        <span class="nav-icon">▤</span><span>Rombel &amp; Mapel</span>
+                    </a>
+                }
+                @if (HasAny("academic.student.read", "academic.student.manage"))
+                {
+                    <a class="workspace-nav-link @(currentController == "Students" ? "active" : string.Empty)" asp-controller="Students" asp-action="Index">
+                        <span class="nav-icon">♙</span><span>Siswa &amp; Enrollment</span>
+                    </a>
+                }
+                @if (HasAny("operator.users.read", "operator.users.manage", "operator.roles.assign"))
+                {
+                    <a class="workspace-nav-link @(currentController == "Staff" ? "active" : string.Empty)" asp-controller="Staff" asp-action="Index">
+                        <span class="nav-icon">◎</span><span>Akun Guru &amp; Staf</span>
+                    </a>
+                }
+                @if (HasAny("academic.assignment.read", "academic.assignment.manage"))
+                {
+                    <a class="workspace-nav-link @(currentController == "TeachingAssignments" ? "active" : string.Empty)" asp-controller="TeachingAssignments" asp-action="Index">
+                        <span class="nav-icon">◷</span><span>Penugasan Mengajar</span>
+                    </a>
+                }
+                @if (HasAny("sarpras.aset.read", "sarpras.aset.manage", "lab.operasional.read"))
+                {
+                    <a class="workspace-nav-link" href="#">
+                        <span class="nav-icon">▣</span><span>Sarpras &amp; Lab</span>
+                    </a>
+                }
+                @if (HasAny("perpus.katalog.read", "perpus.katalog.manage", "perpus.sirkulasi.manage"))
+                {
+                    <a class="workspace-nav-link" href="#">
+                        <span class="nav-icon">▥</span><span>Perpustakaan</span>
+                    </a>
+                }
+                @if (HasAny("keuangan.transaksi.read", "keuangan.transaksi.create"))
+                {
+                    <a class="workspace-nav-link" href="#">
+                        <span class="nav-icon">◫</span><span>Bendahara</span>
+                    </a>
+                }
+                @if (HasAny("tu.surat.read", "tu.surat.manage", "tu.arsip-pegawai.read"))
+                {
+                    <a class="workspace-nav-link" href="#">
+                        <span class="nav-icon">▤</span><span>Tata Usaha</span>
+                    </a>
+                }
+                @if (HasAny("school.profile.read", "school.profile.manage"))
+                {
+                    <a class="workspace-nav-link @(currentController == "SchoolProfile" ? "active" : string.Empty)" asp-controller="SchoolProfile" asp-action="Index">
+                        <span class="nav-icon">⚙</span><span>Profil &amp; Operator</span>
+                    </a>
+                }
             </nav>
 
             <div class="sidebar-account">

@@ -26,7 +26,15 @@
             <h1>Siswa &amp; Enrollment</h1>
             <p>Kelola data induk siswa dan penempatan rombel pada tahun ajaran aktif tanpa menimpa riwayat kelas.</p>
         </div>
-        <span class="dashboard-period">@(options.ActiveAcademicYearName ?? "Belum ada tahun aktif")</span>
+        <div class="module-toolbar-actions">
+            <span class="dashboard-period">@(options.ActiveAcademicYearName ?? "Belum ada tahun aktif")</span>
+            @if (Model.CanManage)
+            {
+                <a asp-controller="Students" asp-action="DownloadTemplate" class="btn btn-outline-success btn-sm">Download Format Excel</a>
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#importStudentModal">Import Excel</button>
+                <button type="button" class="btn app-primary-button btn-sm" data-bs-toggle="modal" data-bs-target="#addStudentModal">+ Tambah Siswa</button>
+            }
+        </div>
     </header>
 
     @if (TempData["StatusMessage"] is string statusMessage)
@@ -54,26 +62,6 @@
                         <span>@err.Message</span>
                     </div>
                 }
-            </div>
-        </section>
-    }
-    @if (Model.CanManage)
-    {
-        <section class="dashboard-panel import-student-panel">
-            <div>
-                <p class="panel-kicker">Input massal</p>
-                <h2>Import Siswa dari Excel</h2>
-                <p>Unduh template resmi (termasuk daftar kode rombel aktif), isi data siswa, lalu unggah file <code>.xlsx</code>. Semua baris divalidasi sebelum disimpan.</p>
-            </div>
-            <div class="import-student-actions">
-                <a asp-controller="Students" asp-action="DownloadTemplate" class="btn btn-outline-success">
-                    Download Format Excel
-                </a>
-                <form asp-controller="Students" asp-action="ImportExcel" method="post" enctype="multipart/form-data" class="import-upload-form">
-                    @Html.AntiForgeryToken()
-                    <input type="file" name="file" accept=".xlsx" class="form-control" aria-label="Pilih file Excel siswa" required />
-                    <button type="submit" class="btn app-primary-button">Upload &amp; Import</button>
-                </form>
             </div>
         </section>
     }
@@ -121,15 +109,14 @@
         </form>
     </section>
 
-    <div class="student-workspace-grid @(Model.CanManage ? string.Empty : "student-workspace-single")">
-        <section class="dashboard-panel">
-            <div class="panel-heading">
-                <div>
-                    <p class="panel-kicker">Direktori siswa</p>
-                    <h2>Daftar Siswa</h2>
-                </div>
-                <span class="panel-status">@Model.Students.Count siswa</span>
+    <section class="dashboard-panel">
+        <div class="panel-heading">
+            <div>
+                <p class="panel-kicker">Direktori siswa</p>
+                <h2>Daftar Siswa</h2>
             </div>
+            <span class="panel-status">@Model.TotalItems siswa</span>
+        </div>
 
             @if (Model.Students.Count == 0)
             {
@@ -255,67 +242,122 @@
                         </article>
                     }
                 </div>
-            }
-        </section>
+            <div class="pagination-bar">
+                <span>Halaman @Model.Page dari @Model.TotalPages (@Model.TotalItems siswa)</span>
+                <nav aria-label="Paginasi siswa">
+                    <ul class="pagination pagination-sm">
+                        <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index" asp-route-page="@(Model.Page - 1)" asp-route-search="@Model.Search" asp-route-classGroupId="@Model.ClassGroupId" asp-route-includeInactive="@Model.IncludeInactive">Sebelumnya</a>
+                        </li>
+                        @for (var i = 1; i <= Model.TotalPages; i++)
+                        {
+                            <li class="page-item @(i == Model.Page ? "active" : "")">
+                                <a class="page-link" asp-action="Index" asp-route-page="@i" asp-route-search="@Model.Search" asp-route-classGroupId="@Model.ClassGroupId" asp-route-includeInactive="@Model.IncludeInactive">@i</a>
+                            </li>
+                        }
+                        <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index" asp-route-page="@(Model.Page + 1)" asp-route-search="@Model.Search" asp-route-classGroupId="@Model.ClassGroupId" asp-route-includeInactive="@Model.IncludeInactive">Berikutnya</a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+        }
+    </section>
+</section>
 
-        @if (Model.CanManage)
-        {
-            <section class="dashboard-panel">
-                <div class="panel-heading">
-                    <div>
-                        <p class="panel-kicker">Registrasi siswa</p>
-                        <h2>Tambah Siswa</h2>
-                    </div>
-                </div>
-                <form asp-controller="Students" asp-action="CreateStudent" method="post" class="app-form">
+@if (Model.CanManage)
+{
+    <div class="modal fade" id="addStudentModal" tabindex="-1" aria-labelledby="addStudentModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content copy-master-modal">
+                <form asp-controller="Students" asp-action="CreateStudent" method="post">
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="IsActive" value="true" />
-                    <div class="form-field">
-                        <label for="CreateNis" class="form-label">NIS (Nomor Induk Siswa)</label>
-                        <input id="CreateNis" name="LocalStudentNumber" class="form-control" placeholder="Contoh: 2027001" maxlength="40" required />
+                    <div class="modal-header">
+                        <div>
+                            <p class="panel-kicker">Registrasi siswa</p>
+                            <h2 class="modal-title" id="addStudentModalLabel">Tambah Siswa</h2>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                     </div>
-                    <div class="form-field">
-                        <label for="CreateNisn" class="form-label">NISN (opsional)</label>
-                        <input id="CreateNisn" name="Nisn" class="form-control" placeholder="10 digit angka" maxlength="10" pattern="^\d{10}$" />
-                        <small class="form-text text-muted">Jika diisi, NISN wajib tepat 10 digit angka dan unik.</small>
-                    </div>
-                    <div class="form-field">
-                        <label for="CreateFullName" class="form-label">Nama Lengkap</label>
-                        <input id="CreateFullName" name="FullName" class="form-control" placeholder="Contoh: Ahmad Fauzan" maxlength="200" required />
-                    </div>
-                    <div class="form-field">
-                        <label for="CreateBirthDate" class="form-label">Tanggal Lahir (opsional)</label>
-                        <input id="CreateBirthDate" name="BirthDate" type="date" class="form-control" />
-                    </div>
-                    @if (hasActiveYear && hasClassGroups)
-                    {
+                    <div class="modal-body">
                         <div class="form-field">
-                            <label for="InitialClassGroupId" class="form-label">Langsung Tempatkan ke Rombel (opsional)</label>
-                            <select id="InitialClassGroupId" name="initialClassGroupId" class="form-control">
-                                <option value="">-- Belum ditempatkan --</option>
-                                @foreach (var classGroup in options.ClassGroups)
-                                {
-                                    <option value="@classGroup.Id">@classGroup.Code · @classGroup.Name (Tingkat @classGroup.GradeLevel)</option>
-                                }
-                            </select>
+                            <label for="CreateNis" class="form-label">NIS (Nomor Induk Siswa)</label>
+                            <input id="CreateNis" name="LocalStudentNumber" class="form-control" placeholder="Contoh: 2027001" maxlength="40" required />
                         </div>
                         <div class="form-field">
-                            <label for="InitialStartsOn" class="form-label">Tanggal Mulai Penempatan</label>
-                            <input id="InitialStartsOn"
-                                   name="initialStartsOn"
-                                   type="date"
-                                   value="@defaultEffectiveDate"
-                                   min="@minYearDate"
-                                   max="@maxYearDate"
-                                   class="form-control" />
+                            <label for="CreateNisn" class="form-label">NISN (opsional)</label>
+                            <input id="CreateNisn" name="Nisn" class="form-control" placeholder="10 digit angka" maxlength="10" pattern="^\d{10}$" />
+                            <small class="form-text text-muted">Jika diisi, NISN wajib tepat 10 digit angka dan unik.</small>
                         </div>
-                    }
-                    <button type="submit" class="btn app-primary-button">Simpan Siswa</button>
+                        <div class="form-field">
+                            <label for="CreateFullName" class="form-label">Nama Lengkap</label>
+                            <input id="CreateFullName" name="FullName" class="form-control" placeholder="Contoh: Ahmad Fauzan" maxlength="200" required />
+                        </div>
+                        <div class="form-field">
+                            <label for="CreateBirthDate" class="form-label">Tanggal Lahir (opsional)</label>
+                            <input id="CreateBirthDate" name="BirthDate" type="date" class="form-control" />
+                        </div>
+                        @if (hasActiveYear && hasClassGroups)
+                        {
+                            <div class="form-field">
+                                <label for="InitialClassGroupId" class="form-label">Langsung Tempatkan ke Rombel (opsional)</label>
+                                <select id="InitialClassGroupId" name="initialClassGroupId" class="form-control">
+                                    <option value="">-- Belum ditempatkan --</option>
+                                    @foreach (var classGroup in options.ClassGroups)
+                                    {
+                                        <option value="@classGroup.Id">@classGroup.Code · @classGroup.Name (Tingkat @classGroup.GradeLevel)</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="form-field">
+                                <label for="InitialStartsOn" class="form-label">Tanggal Mulai Penempatan</label>
+                                <input id="InitialStartsOn" name="initialStartsOn" type="date" value="@defaultEffectiveDate" min="@minYearDate" max="@maxYearDate" class="form-control" />
+                            </div>
+                        }
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn app-primary-button">Simpan Siswa</button>
+                    </div>
                 </form>
-            </section>
-        }
+            </div>
+        </div>
     </div>
-</section>
+
+    <div class="modal fade" id="importStudentModal" tabindex="-1" aria-labelledby="importStudentModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content copy-master-modal">
+                <form asp-controller="Students" asp-action="ImportExcel" method="post" enctype="multipart/form-data">
+                    @Html.AntiForgeryToken()
+                    <div class="modal-header">
+                        <div>
+                            <p class="panel-kicker">Input massal</p>
+                            <h2 class="modal-title" id="importStudentModalLabel">Import Siswa dari Excel</h2>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small text-muted mb-3">
+                            Unduh template resmi (termasuk daftar kode rombel aktif), isi data siswa, lalu unggah file <code>.xlsx</code>. Semua baris divalidasi sebelum disimpan.
+                        </p>
+                        <div class="mb-3">
+                            <a asp-controller="Students" asp-action="DownloadTemplate" class="btn btn-outline-success btn-sm">Download Format Excel</a>
+                        </div>
+                        <div class="form-field">
+                            <label for="studentExcelFile" class="form-label">File Excel (.xlsx)</label>
+                            <input id="studentExcelFile" type="file" name="file" accept=".xlsx" class="form-control" required />
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn app-primary-button">Upload &amp; Import</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
 
 @if (Model.CanManage)
 {

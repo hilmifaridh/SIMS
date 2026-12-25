@@ -30,16 +30,24 @@ public sealed class SchoolContextViewDataFilter(
                 .FirstOrDefaultAsync(context.HttpContext.RequestAborted);
 
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            var roleNames = await dbContext.UserRoleAssignments
+            var roleQuery = dbContext.UserRoleAssignments
                 .AsNoTracking()
                 .Where(x => x.SchoolId == schoolId &&
                             x.MembershipId == membershipId &&
                             !x.IsRevoked &&
                             x.ValidFrom <= today &&
-                            (x.ValidTo == null || x.ValidTo >= today))
+                            (x.ValidTo == null || x.ValidTo >= today));
+
+            var roleNames = await roleQuery
                 .Select(x => x.RoleDefinition.Name)
                 .Distinct()
                 .OrderBy(x => x)
+                .ToListAsync(context.HttpContext.RequestAborted);
+
+            var permissionCodes = await roleQuery
+                .SelectMany(x => x.RoleDefinition.RolePermissions)
+                .Select(rp => rp.PermissionDefinition.Code)
+                .Distinct()
                 .ToListAsync(context.HttpContext.RequestAborted);
 
             controller.ViewData["SchoolName"] = schoolName ?? "Sekolah";
@@ -47,6 +55,7 @@ public sealed class SchoolContextViewDataFilter(
             controller.ViewData["RoleNames"] = roleNames.Count == 0
                 ? "Administrator"
                 : string.Join(", ", roleNames);
+            controller.ViewData["Permissions"] = permissionCodes.ToHashSet(StringComparer.OrdinalIgnoreCase);
         }
 
         await next();

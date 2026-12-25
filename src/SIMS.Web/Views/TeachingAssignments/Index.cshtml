@@ -1,0 +1,306 @@
+@model SIMS.Web.Controllers.TeachingAssignmentsPageViewModel
+@{
+    ViewData["Title"] = "Penugasan Mengajar";
+    var options = Model.Options;
+    var hasActiveYear = options.ActiveAcademicYearId is not null;
+    var canCreate = hasActiveYear && options.ClassGroups.Count > 0 && options.Subjects.Count > 0 && options.Teachers.Count > 0;
+    var defaultStartsOn = options.DefaultStartsOn?.ToString("yyyy-MM-dd") ?? string.Empty;
+    var minYearDate = options.AcademicYearStartsOn?.ToString("yyyy-MM-dd") ?? string.Empty;
+    var maxYearDate = options.AcademicYearEndsOn?.ToString("yyyy-MM-dd") ?? string.Empty;
+}
+
+<section class="dashboard-page">
+    <header class="dashboard-heading">
+        <div>
+            <p class="page-kicker">Kurikulum &amp; penjadwalan</p>
+            <h1>Penugasan Mengajar</h1>
+            <p>Tugaskan guru ke rombel dan mata pelajaran pada tahun ajaran aktif.</p>
+        </div>
+        <div class="module-toolbar-actions">
+            <span class="dashboard-period">@(options.ActiveAcademicYearName ?? "Belum ada tahun aktif")</span>
+            @if (Model.CanManage && canCreate)
+            {
+                <button type="button" class="btn app-primary-button btn-sm" data-bs-toggle="modal" data-bs-target="#addAssignmentModal">
+                    + Tugaskan Guru
+                </button>
+            }
+        </div>
+    </header>
+
+    @if (TempData["StatusMessage"] is string statusMessage)
+    {
+        <div class="alert alert-success app-alert" role="status">@statusMessage</div>
+    }
+    @if (TempData["ErrorMessage"] is string errorMessage)
+    {
+        <div class="alert alert-danger app-alert" role="alert">@errorMessage</div>
+    }
+    @if (!hasActiveYear)
+    {
+        <div class="alert alert-warning app-alert">
+            Belum ada tahun ajaran aktif. Aktifkan tahun ajaran terlebih dahulu di menu
+            <a asp-controller="AcademicYears" asp-action="Index">Tahun Ajaran</a>.
+        </div>
+    }
+    else if (!canCreate)
+    {
+        <div class="alert alert-warning app-alert">
+            Pastikan tahun ajaran aktif memiliki minimal 1 rombel &amp; 1 mapel di
+            <a asp-controller="AcademicMasters" asp-action="Index">Rombel &amp; Mapel</a>
+            serta akun guru aktif di
+            <a asp-controller="Staff" asp-action="Index">Akun Guru &amp; Staf</a>.
+        </div>
+    }
+
+    <section class="dashboard-panel student-filter-panel">
+        <form asp-controller="TeachingAssignments" asp-action="Index" method="get" class="student-filter-form">
+            <div class="form-field">
+                <label for="classGroupId" class="form-label">Filter rombel</label>
+                <select id="classGroupId" name="classGroupId" class="form-control">
+                    <option value="">Semua rombel</option>
+                    @foreach (var c in options.ClassGroups)
+                    {
+                        <option value="@c.Id" selected="@(Model.ClassGroupId == c.Id)">@c.Code · @c.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="form-field">
+                <label for="teacherMembershipId" class="form-label">Filter guru</label>
+                <select id="teacherMembershipId" name="teacherMembershipId" class="form-control">
+                    <option value="">Semua guru</option>
+                    @foreach (var t in options.Teachers)
+                    {
+                        <option value="@t.MembershipId" selected="@(Model.TeacherMembershipId == t.MembershipId)">@t.DisplayName</option>
+                    }
+                </select>
+            </div>
+            <div class="student-filter-actions">
+                <button type="submit" class="btn app-primary-button btn-sm">Terapkan</button>
+                <a asp-controller="TeachingAssignments" asp-action="Index" class="btn btn-outline-secondary btn-sm">Reset</a>
+            </div>
+        </form>
+    </section>
+
+    <section class="dashboard-panel">
+        <div class="panel-heading">
+            <div>
+                <p class="panel-kicker">Daftar penugasan</p>
+                <h2>Guru, Rombel &amp; Mapel</h2>
+            </div>
+            <span class="panel-status">@Model.TotalItems penugasan</span>
+        </div>
+
+        @if (Model.Assignments.Count == 0)
+        {
+            <div class="empty-state">
+                <strong>Belum ada penugasan mengajar.</strong>
+                <span>Klik tombol <strong>+ Tugaskan Guru</strong> untuk menambah penugasan baru.</span>
+            </div>
+        }
+        else
+        {
+            <div class="student-list">
+                @foreach (var item in Model.Assignments)
+                {
+                    <article class="student-row">
+                        <div class="student-row-main">
+                            <span class="master-code">@item.ClassGroupCode</span>
+                            <div class="student-identity">
+                                <div class="student-name-line">
+                                    <strong>@item.SubjectCode · @item.SubjectName</strong>
+                                    <span class="student-badge student-badge-class">@item.TeacherName</span>
+                                </div>
+                                <small>
+                                    @item.TeacherEmail ·
+                                    Berlaku @item.StartsOn.ToString("dd MMM yyyy") s.d. @(item.EndsOn?.ToString("dd MMM yyyy") ?? "Akhir tahun ajaran")
+                                </small>
+                            </div>
+                        </div>
+                        @if (Model.CanManage)
+                        {
+                            <div class="student-actions">
+                                <button type="button"
+                                        class="btn btn-outline-secondary btn-sm js-edit-assignment"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#editAssignmentModal"
+                                        data-id="@item.Id"
+                                        data-class-id="@item.ClassGroupId"
+                                        data-subject-id="@item.SubjectId"
+                                        data-teacher-id="@item.TeacherMembershipId"
+                                        data-starts-on="@item.StartsOn.ToString("yyyy-MM-dd")"
+                                        data-ends-on="@(item.EndsOn?.ToString("yyyy-MM-dd") ?? string.Empty)">
+                                    Edit
+                                </button>
+                                @if (!item.HasSessions)
+                                {
+                                    <form asp-controller="TeachingAssignments" asp-action="Delete" method="post">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@item.Id" />
+                                        <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Hapus penugasan mengajar ini?');">Hapus</button>
+                                    </form>
+                                }
+                            </div>
+                        }
+                    </article>
+                }
+            </div>
+
+            <div class="pagination-bar">
+                <span>Halaman @Model.Page dari @Model.TotalPages (@Model.TotalItems penugasan)</span>
+                <nav aria-label="Paginasi penugasan mengajar">
+                    <ul class="pagination pagination-sm">
+                        <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index" asp-route-page="@(Model.Page - 1)" asp-route-classGroupId="@Model.ClassGroupId" asp-route-teacherMembershipId="@Model.TeacherMembershipId">Sebelumnya</a>
+                        </li>
+                        @for (var i = 1; i <= Model.TotalPages; i++)
+                        {
+                            <li class="page-item @(i == Model.Page ? "active" : "")">
+                                <a class="page-link" asp-action="Index" asp-route-page="@i" asp-route-classGroupId="@Model.ClassGroupId" asp-route-teacherMembershipId="@Model.TeacherMembershipId">@i</a>
+                            </li>
+                        }
+                        <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index" asp-route-page="@(Model.Page + 1)" asp-route-classGroupId="@Model.ClassGroupId" asp-route-teacherMembershipId="@Model.TeacherMembershipId">Berikutnya</a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+        }
+    </section>
+</section>
+
+@if (Model.CanManage && canCreate)
+{
+    <div class="modal fade" id="addAssignmentModal" tabindex="-1" aria-labelledby="addAssignmentModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content copy-master-modal">
+                <form asp-controller="TeachingAssignments" asp-action="Create" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="modal-header">
+                        <div>
+                            <p class="panel-kicker">Tambah baru</p>
+                            <h2 class="modal-title" id="addAssignmentModalLabel">Tugaskan Guru</h2>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-field">
+                            <label for="AssignClassGroupId" class="form-label">Rombel</label>
+                            <select id="AssignClassGroupId" name="ClassGroupId" class="form-control" required>
+                                @foreach (var c in options.ClassGroups)
+                                {
+                                    <option value="@c.Id">@c.Code · @c.Name (Tingkat @c.GradeLevel)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label for="AssignSubjectId" class="form-label">Mata Pelajaran</label>
+                            <select id="AssignSubjectId" name="SubjectId" class="form-control" required>
+                                @foreach (var s in options.Subjects)
+                                {
+                                    <option value="@s.Id">@s.Code · @s.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label for="AssignTeacherMembershipId" class="form-label">Guru Pengampu</label>
+                            <select id="AssignTeacherMembershipId" name="TeacherMembershipId" class="form-control" required>
+                                @foreach (var t in options.Teachers)
+                                {
+                                    <option value="@t.MembershipId">@t.DisplayName (@t.Email)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label for="AssignStartsOn" class="form-label">Tanggal Mulai</label>
+                            <input id="AssignStartsOn" name="StartsOn" type="date" value="@defaultStartsOn" min="@minYearDate" max="@maxYearDate" class="form-control" required />
+                        </div>
+                        <div class="form-field">
+                            <label for="AssignEndsOn" class="form-label">Tanggal Selesai (opsional)</label>
+                            <input id="AssignEndsOn" name="EndsOn" type="date" min="@minYearDate" max="@maxYearDate" class="form-control" />
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn app-primary-button">Simpan Penugasan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="editAssignmentModal" tabindex="-1" aria-labelledby="editAssignmentModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content copy-master-modal">
+                <form asp-controller="TeachingAssignments" asp-action="Update" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="editAssignmentId" name="id" />
+                    <div class="modal-header">
+                        <div>
+                            <p class="panel-kicker">Perbarui data</p>
+                            <h2 class="modal-title" id="editAssignmentModalLabel">Edit Penugasan Mengajar</h2>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-field">
+                            <label for="editAssignClassGroupId" class="form-label">Rombel</label>
+                            <select id="editAssignClassGroupId" name="ClassGroupId" class="form-control" required>
+                                @foreach (var c in options.ClassGroups)
+                                {
+                                    <option value="@c.Id">@c.Code · @c.Name (Tingkat @c.GradeLevel)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label for="editAssignSubjectId" class="form-label">Mata Pelajaran</label>
+                            <select id="editAssignSubjectId" name="SubjectId" class="form-control" required>
+                                @foreach (var s in options.Subjects)
+                                {
+                                    <option value="@s.Id">@s.Code · @s.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label for="editAssignTeacherMembershipId" class="form-label">Guru Pengampu</label>
+                            <select id="editAssignTeacherMembershipId" name="TeacherMembershipId" class="form-control" required>
+                                @foreach (var t in options.Teachers)
+                                {
+                                    <option value="@t.MembershipId">@t.DisplayName (@t.Email)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label for="editAssignStartsOn" class="form-label">Tanggal Mulai</label>
+                            <input id="editAssignStartsOn" name="StartsOn" type="date" min="@minYearDate" max="@maxYearDate" class="form-control" required />
+                        </div>
+                        <div class="form-field">
+                            <label for="editAssignEndsOn" class="form-label">Tanggal Selesai (opsional)</label>
+                            <input id="editAssignEndsOn" name="EndsOn" type="date" min="@minYearDate" max="@maxYearDate" class="form-control" />
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn app-primary-button">Simpan Perubahan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    @section Scripts {
+        <script>
+            (() => {
+                document.querySelectorAll('.js-edit-assignment').forEach(button => {
+                    button.addEventListener('click', () => {
+                        document.getElementById('editAssignmentId').value = button.dataset.id || '';
+                        document.getElementById('editAssignClassGroupId').value = button.dataset.classId || '';
+                        document.getElementById('editAssignSubjectId').value = button.dataset.subjectId || '';
+                        document.getElementById('editAssignTeacherMembershipId').value = button.dataset.teacherId || '';
+                        document.getElementById('editAssignStartsOn').value = button.dataset.startsOn || '';
+                        document.getElementById('editAssignEndsOn').value = button.dataset.endsOn || '';
+                    });
+                });
+            })();
+        </script>
+    }
+}

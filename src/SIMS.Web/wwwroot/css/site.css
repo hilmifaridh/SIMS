@@ -1491,3 +1491,158 @@ body {
     padding-left: 0;
   }
 }
+
+/* ===== Compact proportional scale across all pages ===== */
+body.workspace-page {
+  font-size: 0.875rem;
+}
+
+.workspace-content {
+  padding: 20px clamp(18px, 3vw, 32px) 40px;
+}
+
+.dashboard-heading {
+  margin-bottom: 18px;
+}
+
+.dashboard-heading h1,
+.page-header h1 {
+  font-size: clamp(1.35rem, 2vw, 1.65rem);
+  font-weight: 650;
+}
+
+.dashboard-heading p:last-child,
+.page-header p {
+  font-size: 0.82rem;
+  margin-top: 4px;
+}
+
+.page-kicker,
+.panel-kicker {
+  font-size: 0.66rem;
+  margin-bottom: 3px;
+}
+
+.dashboard-panel,
+.app-section {
+  padding: 16px 18px;
+}
+
+.panel-heading h2,
+.section-heading h2 {
+  font-size: 1rem;
+}
+
+.panel-heading {
+  margin-bottom: 14px;
+}
+
+.workspace-nav-link {
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 0.82rem;
+}
+
+.nav-icon {
+  width: 24px;
+  height: 24px;
+  font-size: 0.74rem;
+}
+
+.btn {
+  font-size: 0.8125rem;
+  padding: 0.35rem 0.75rem;
+}
+
+.btn-sm {
+  font-size: 0.75rem;
+  padding: 0.22rem 0.55rem;
+}
+
+.app-primary-button {
+  min-height: 34px;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.8125rem;
+}
+
+.form-control,
+.form-select {
+  font-size: 0.825rem;
+  padding: 0.35rem 0.6rem;
+}
+
+.form-label {
+  font-size: 0.78rem;
+  margin-bottom: 4px;
+}
+
+.modal-title {
+  font-size: 1.05rem !important;
+}
+
+.module-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.module-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pagination-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #d9e1dd;
+  font-size: 0.78rem;
+  color: #66756f;
+}
+
+.pagination-bar .pagination {
+  margin: 0;
+}
+
+.pagination-bar .page-link {
+  font-size: 0.76rem;
+  padding: 0.25rem 0.55rem;
+  color: #155845;
+}
+
+.pagination-bar .page-item.active .page-link {
+  background-color: #1f6b56;
+  border-color: #1f6b56;
+  color: #ffffff;
+}
+
+.master-row {
+  padding: 10px 0;
+}
+
+.student-row {
+  padding: 12px 0;
+}
+
+.academic-year-row {
+  padding: 12px 0;
+}
+
+.summary-card {
+  min-height: 130px;
+  padding: 16px;
+}
+
+.summary-value {
+  font-size: 1.75rem;
+  margin-top: 12px;
+}

@@ -42,7 +42,8 @@ try {
     }
 
     $volumeName = $settings['POSTGRES_VOLUME_NAME']
-    $containerId = & docker inspect --format '{{.Id}}' sims-postgres 2>$null
+    # comment hilmi da teu kapake
+    # $containerId = & docker inspect --format '{{.Id}}' sims-postgres 2>$null
     $containerExists = $LASTEXITCODE -eq 0
     if ($containerExists) {
         $existingVolume = & docker inspect --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}' sims-postgres

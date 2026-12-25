@@ -10,7 +10,15 @@
             <h1>Rombel &amp; Mata Pelajaran</h1>
             <p>Siapkan struktur kelas dan mata pelajaran untuk tahun ajaran aktif.</p>
         </div>
-        <span class="dashboard-period">@(ViewData["ActiveYearName"] ?? "Belum ada tahun aktif")</span>
+        <div class="module-toolbar-actions">
+            <span class="dashboard-period">@(ViewData["ActiveYearName"] ?? "Belum ada tahun aktif")</span>
+            @if (Model.CanEditBeforeYearStarts && Model.CanManageClasses && Model.CanManageSubjects && Model.PreviousAcademicYears.Count > 0)
+            {
+                <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#copyMasterModal">
+                    Copy dari Tahun Sebelumnya
+                </button>
+            }
+        </div>
     </header>
 
     @if (TempData["StatusMessage"] is string statusMessage)
@@ -21,21 +29,248 @@
     {
         <div class="alert alert-danger app-alert" role="alert">@errorMessage</div>
     }
-
-    @if (Model.CanEditBeforeYearStarts && Model.PreviousAcademicYears.Count > 0)
+    @if (!Model.CanEditBeforeYearStarts)
     {
-        <section class="dashboard-panel copy-master-panel">
-            <div>
-                <p class="panel-kicker">Percepat setup</p>
-                <h2>Copy dari tahun ajaran sebelumnya</h2>
-                <p>Pilih tahun sumber lalu tentukan rombel dan mata pelajaran yang akan disalin.</p>
+        <div class="alert alert-warning app-alert">Tahun ajaran sudah dimulai. Rombel dan mata pelajaran hanya dapat dilihat.</div>
+    }
+
+    <div class="academic-master-grid">
+        <section class="dashboard-panel">
+            <div class="panel-heading">
+                <div>
+                    <p class="panel-kicker">Struktur kelas</p>
+                    <h2>Rombel</h2>
+                </div>
+                <div class="module-toolbar-actions">
+                    <span class="panel-status">@Model.ClassTotalItems kelas</span>
+                    @if (Model.CanEditBeforeYearStarts && Model.CanManageClasses)
+                    {
+                        <button type="button" class="btn app-primary-button btn-sm" data-bs-toggle="modal" data-bs-target="#addClassGroupModal">
+                            + Tambah Rombel
+                        </button>
+                    }
+                </div>
             </div>
-            <button type="button" class="btn app-primary-button" data-bs-toggle="modal" data-bs-target="#copyMasterModal">
-                Pilih Master untuk Disalin
-            </button>
+
+            @if (Model.ClassGroups.Count == 0)
+            {
+                <div class="empty-state">
+                    <strong>Belum ada rombel.</strong>
+                    <span>Klik <strong>+ Tambah Rombel</strong> atau copy dari tahun sebelumnya.</span>
+                </div>
+            }
+            else
+            {
+                <div class="master-list">
+                    @foreach (var classGroup in Model.ClassGroups)
+                    {
+                        <article class="master-row">
+                            <span class="master-code">@classGroup.Code</span>
+                            <div>
+                                <strong>@classGroup.Name</strong>
+                                <small>Tingkat @classGroup.GradeLevel</small>
+                            </div>
+                            @if (Model.CanEditBeforeYearStarts && Model.CanManageClasses)
+                            {
+                                <details class="master-edit">
+                                    <summary>Edit</summary>
+                                    <form asp-controller="AcademicMasters" asp-action="UpdateClassGroup" method="post" class="master-edit-form">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@classGroup.Id" />
+                                        <input name="Code" value="@classGroup.Code" class="form-control" maxlength="40" aria-label="Kode rombel" />
+                                        <input name="Name" value="@classGroup.Name" class="form-control" maxlength="100" aria-label="Nama rombel" />
+                                        <input name="GradeLevel" value="@classGroup.GradeLevel" type="number" min="1" max="99" class="form-control" aria-label="Tingkat" />
+                                        <button type="submit" class="btn btn-outline-success btn-sm">Simpan</button>
+                                    </form>
+                                </details>
+                                <form asp-controller="AcademicMasters" asp-action="DeleteClassGroup" method="post" class="master-delete-form">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@classGroup.Id" />
+                                    <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Hapus rombel ini?');">Hapus</button>
+                                </form>
+                            }
+                        </article>
+                    }
+                </div>
+
+                <div class="pagination-bar">
+                    <span>Hal. @Model.ClassPage / @Model.ClassTotalPages (@Model.ClassTotalItems)</span>
+                    <nav aria-label="Paginasi rombel">
+                        <ul class="pagination pagination-sm">
+                            <li class="page-item @(Model.ClassPage <= 1 ? "disabled" : "")">
+                                <a class="page-link" asp-action="Index" asp-route-classPage="@(Model.ClassPage - 1)" asp-route-subjectPage="@Model.SubjectPage">Prev</a>
+                            </li>
+                            @for (var i = 1; i <= Model.ClassTotalPages; i++)
+                            {
+                                <li class="page-item @(i == Model.ClassPage ? "active" : "")">
+                                    <a class="page-link" asp-action="Index" asp-route-classPage="@i" asp-route-subjectPage="@Model.SubjectPage">@i</a>
+                                </li>
+                            }
+                            <li class="page-item @(Model.ClassPage >= Model.ClassTotalPages ? "disabled" : "")">
+                                <a class="page-link" asp-action="Index" asp-route-classPage="@(Model.ClassPage + 1)" asp-route-subjectPage="@Model.SubjectPage">Next</a>
+                            </li>
+                        </ul>
+                    </nav>
+                </div>
+            }
         </section>
 
-        <div class="modal fade" id="copyMasterModal" tabindex="-1" aria-labelledby="copyMasterModalLabel" aria-hidden="true">
+        <section class="dashboard-panel">
+            <div class="panel-heading">
+                <div>
+                    <p class="panel-kicker">Struktur mapel</p>
+                    <h2>Mata Pelajaran</h2>
+                </div>
+                <div class="module-toolbar-actions">
+                    <span class="panel-status">@Model.SubjectTotalItems mapel</span>
+                    @if (Model.CanEditBeforeYearStarts && Model.CanManageSubjects)
+                    {
+                        <button type="button" class="btn app-primary-button btn-sm" data-bs-toggle="modal" data-bs-target="#addSubjectModal">
+                            + Tambah Mapel
+                        </button>
+                    }
+                </div>
+            </div>
+
+            @if (Model.Subjects.Count == 0)
+            {
+                <div class="empty-state">
+                    <strong>Belum ada mata pelajaran.</strong>
+                    <span>Klik <strong>+ Tambah Mapel</strong> atau copy dari tahun sebelumnya.</span>
+                </div>
+            }
+            else
+            {
+                <div class="master-list">
+                    @foreach (var subject in Model.Subjects)
+                    {
+                        <article class="master-row">
+                            <span class="master-code">@subject.Code</span>
+                            <div>
+                                <strong>@subject.Name</strong>
+                                <small>Kode @subject.Code</small>
+                            </div>
+                            @if (Model.CanEditBeforeYearStarts && Model.CanManageSubjects)
+                            {
+                                <details class="master-edit">
+                                    <summary>Edit</summary>
+                                    <form asp-controller="AcademicMasters" asp-action="UpdateSubject" method="post" class="master-edit-form">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@subject.Id" />
+                                        <input name="Code" value="@subject.Code" class="form-control" maxlength="40" aria-label="Kode mata pelajaran" />
+                                        <input name="Name" value="@subject.Name" class="form-control" maxlength="160" aria-label="Nama mata pelajaran" />
+                                        <button type="submit" class="btn btn-outline-success btn-sm">Simpan</button>
+                                    </form>
+                                </details>
+                                <form asp-controller="AcademicMasters" asp-action="DeleteSubject" method="post" class="master-delete-form">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@subject.Id" />
+                                    <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Hapus mata pelajaran ini?');">Hapus</button>
+                                </form>
+                            }
+                        </article>
+                    }
+                </div>
+
+                <div class="pagination-bar">
+                    <span>Hal. @Model.SubjectPage / @Model.SubjectTotalPages (@Model.SubjectTotalItems)</span>
+                    <nav aria-label="Paginasi mata pelajaran">
+                        <ul class="pagination pagination-sm">
+                            <li class="page-item @(Model.SubjectPage <= 1 ? "disabled" : "")">
+                                <a class="page-link" asp-action="Index" asp-route-classPage="@Model.ClassPage" asp-route-subjectPage="@(Model.SubjectPage - 1)">Prev</a>
+                            </li>
+                            @for (var i = 1; i <= Model.SubjectTotalPages; i++)
+                            {
+                                <li class="page-item @(i == Model.SubjectPage ? "active" : "")">
+                                    <a class="page-link" asp-action="Index" asp-route-classPage="@Model.ClassPage" asp-route-subjectPage="@i">@i</a>
+                                </li>
+                            }
+                            <li class="page-item @(Model.SubjectPage >= Model.SubjectTotalPages ? "disabled" : "")">
+                                <a class="page-link" asp-action="Index" asp-route-classPage="@Model.ClassPage" asp-route-subjectPage="@(Model.SubjectPage + 1)">Next</a>
+                            </li>
+                        </ul>
+                    </nav>
+                </div>
+            }
+        </section>
+    </div>
+</section>
+
+@if (Model.CanEditBeforeYearStarts && Model.CanManageClasses)
+{
+    <div class="modal fade" id="addClassGroupModal" tabindex="-1" aria-labelledby="addClassGroupModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content copy-master-modal">
+                <form asp-controller="AcademicMasters" asp-action="CreateClassGroup" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="modal-header">
+                        <div>
+                            <p class="panel-kicker">Struktur kelas</p>
+                            <h2 class="modal-title" id="addClassGroupModalLabel">Tambah Rombel</h2>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-field">
+                            <label for="ClassCode" class="form-label">Kode Rombel</label>
+                            <input id="ClassCode" name="Code" class="form-control" placeholder="Contoh: X-A" maxlength="40" required />
+                        </div>
+                        <div class="form-field">
+                            <label for="ClassName" class="form-label">Nama Rombel</label>
+                            <input id="ClassName" name="Name" class="form-control" placeholder="Contoh: X-A" maxlength="100" required />
+                        </div>
+                        <div class="form-field">
+                            <label for="GradeLevel" class="form-label">Tingkat</label>
+                            <input id="GradeLevel" name="GradeLevel" type="number" min="1" max="99" class="form-control" placeholder="10" required />
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn app-primary-button">Simpan Rombel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@if (Model.CanEditBeforeYearStarts && Model.CanManageSubjects)
+{
+    <div class="modal fade" id="addSubjectModal" tabindex="-1" aria-labelledby="addSubjectModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content copy-master-modal">
+                <form asp-controller="AcademicMasters" asp-action="CreateSubject" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="modal-header">
+                        <div>
+                            <p class="panel-kicker">Struktur mapel</p>
+                            <h2 class="modal-title" id="addSubjectModalLabel">Tambah Mata Pelajaran</h2>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-field">
+                            <label for="SubjectCode" class="form-label">Kode Mapel</label>
+                            <input id="SubjectCode" name="Code" class="form-control" placeholder="Contoh: MAT" maxlength="40" required />
+                        </div>
+                        <div class="form-field">
+                            <label for="SubjectName" class="form-label">Nama Mata Pelajaran</label>
+                            <input id="SubjectName" name="Name" class="form-control" placeholder="Contoh: Matematika" maxlength="160" required />
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn app-primary-button">Simpan Mapel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@if (Model.CanEditBeforeYearStarts && Model.CanManageClasses && Model.CanManageSubjects && Model.PreviousAcademicYears.Count > 0)
+{
+    <div class="modal fade" id="copyMasterModal" tabindex="-1" aria-labelledby="copyMasterModalLabel" aria-hidden="true">
             <div class="modal-dialog modal-lg modal-dialog-scrollable">
                 <div class="modal-content copy-master-modal">
                     <form asp-controller="AcademicMasters" asp-action="CopyFromAcademicYear" method="post">
@@ -57,7 +292,6 @@
                                     }
                                 </select>
                             </div>
-
                             @foreach (var source in Model.CopySources)
                             {
                                 var sourceYear = Model.PreviousAcademicYears.Single(y => y.Id == source.AcademicYearId);
@@ -68,7 +302,6 @@
                                             <small>@source.ClassGroups.Count rombel, @source.Subjects.Count mata pelajaran</small>
                                         </div>
                                     </div>
-
                                     <div class="copy-selection-section">
                                         <div class="copy-selection-heading">
                                             <h3>Rombel</h3>
@@ -91,7 +324,6 @@
                                             </div>
                                         }
                                     </div>
-
                                     <div class="copy-selection-section">
                                         <div class="copy-selection-heading">
                                             <h3>Mata Pelajaran</h3>
@@ -125,153 +357,7 @@
                 </div>
             </div>
         </div>
-    }
-    else if (!Model.CanEditBeforeYearStarts)
-    {
-        <div class="alert alert-warning app-alert">Tahun ajaran sudah dimulai. Rombel dan mata pelajaran hanya dapat dilihat.</div>
-    }
-
-    <div class="academic-master-grid">
-        <section class="dashboard-panel">
-            <div class="panel-heading">
-                <div>
-                    <p class="panel-kicker">Struktur kelas</p>
-                    <h2>Rombel</h2>
-                </div>
-                <span class="panel-status">@Model.ClassGroups.Count kelas</span>
-            </div>
-
-            @if (Model.ClassGroups.Count == 0)
-            {
-                <div class="empty-state">
-                    <strong>Belum ada rombel.</strong>
-                    <span>Tambahkan rombel atau copy dari tahun sebelumnya.</span>
-                </div>
-            }
-            else
-            {
-                <div class="master-list">
-                    @foreach (var classGroup in Model.ClassGroups)
-                    {
-                        <article class="master-row">
-                            <span class="master-code">@classGroup.Code</span>
-                            <div>
-                                <strong>@classGroup.Name</strong>
-                                <small>Tingkat @classGroup.GradeLevel</small>
-                            </div>
-                            @if (Model.CanEditBeforeYearStarts)
-                            {
-                                <details class="master-edit">
-                                    <summary>Edit</summary>
-                                    <form asp-controller="AcademicMasters" asp-action="UpdateClassGroup" method="post" class="master-edit-form">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@classGroup.Id" />
-                                        <input name="Code" value="@classGroup.Code" class="form-control" maxlength="40" aria-label="Kode rombel" />
-                                        <input name="Name" value="@classGroup.Name" class="form-control" maxlength="100" aria-label="Nama rombel" />
-                                        <input name="GradeLevel" value="@classGroup.GradeLevel" type="number" min="1" max="99" class="form-control" aria-label="Tingkat" />
-                                        <button type="submit" class="btn btn-outline-success btn-sm">Simpan</button>
-                                    </form>
-                                </details>
-                                <form asp-controller="AcademicMasters" asp-action="DeleteClassGroup" method="post" class="master-delete-form">
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="id" value="@classGroup.Id" />
-                                    <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Hapus rombel ini?');">Hapus</button>
-                                </form>
-                            }
-                        </article>
-                    }
-                </div>
-            }
-
-            @if (Model.CanEditBeforeYearStarts)
-            {
-                <form asp-controller="AcademicMasters" asp-action="CreateClassGroup" method="post" class="master-form">
-                    @Html.AntiForgeryToken()
-                    <div class="form-field">
-                        <label for="ClassCode" class="form-label">Kode Rombel</label>
-                        <input id="ClassCode" name="Code" class="form-control" placeholder="Contoh: X-A" maxlength="40" />
-                    </div>
-                    <div class="form-field">
-                        <label for="ClassName" class="form-label">Nama Rombel</label>
-                        <input id="ClassName" name="Name" class="form-control" placeholder="Contoh: X-A" maxlength="100" />
-                    </div>
-                    <div class="form-field">
-                        <label for="GradeLevel" class="form-label">Tingkat</label>
-                        <input id="GradeLevel" name="GradeLevel" type="number" min="1" max="99" class="form-control" placeholder="10" />
-                    </div>
-                    <button type="submit" class="btn app-primary-button">Tambah Rombel</button>
-                </form>
-            }
-        </section>
-
-        <section class="dashboard-panel">
-            <div class="panel-heading">
-                <div>
-                    <p class="panel-kicker">Struktur mapel</p>
-                    <h2>Mata Pelajaran</h2>
-                </div>
-                <span class="panel-status">@Model.Subjects.Count mapel</span>
-            </div>
-
-            @if (Model.Subjects.Count == 0)
-            {
-                <div class="empty-state">
-                    <strong>Belum ada mata pelajaran.</strong>
-                    <span>Tambahkan mata pelajaran atau copy dari tahun sebelumnya.</span>
-                </div>
-            }
-            else
-            {
-                <div class="master-list">
-                    @foreach (var subject in Model.Subjects)
-                    {
-                        <article class="master-row">
-                            <span class="master-code">@subject.Code</span>
-                            <div>
-                                <strong>@subject.Name</strong>
-                                <small>Kode @subject.Code</small>
-                            </div>
-                            @if (Model.CanEditBeforeYearStarts)
-                            {
-                                <details class="master-edit">
-                                    <summary>Edit</summary>
-                                    <form asp-controller="AcademicMasters" asp-action="UpdateSubject" method="post" class="master-edit-form">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@subject.Id" />
-                                        <input name="Code" value="@subject.Code" class="form-control" maxlength="40" aria-label="Kode mata pelajaran" />
-                                        <input name="Name" value="@subject.Name" class="form-control" maxlength="160" aria-label="Nama mata pelajaran" />
-                                        <button type="submit" class="btn btn-outline-success btn-sm">Simpan</button>
-                                    </form>
-                                </details>
-                                <form asp-controller="AcademicMasters" asp-action="DeleteSubject" method="post" class="master-delete-form">
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="id" value="@subject.Id" />
-                                    <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Hapus mata pelajaran ini?');">Hapus</button>
-                                </form>
-                            }
-                        </article>
-                    }
-                </div>
-            }
-
-            @if (Model.CanEditBeforeYearStarts)
-            {
-                <form asp-controller="AcademicMasters" asp-action="CreateSubject" method="post" class="master-form">
-                    @Html.AntiForgeryToken()
-                    <div class="form-field">
-                        <label for="SubjectCode" class="form-label">Kode Mapel</label>
-                        <input id="SubjectCode" name="Code" class="form-control" placeholder="Contoh: MAT" maxlength="40" />
-                    </div>
-                    <div class="form-field">
-                        <label for="SubjectName" class="form-label">Nama Mata Pelajaran</label>
-                        <input id="SubjectName" name="Name" class="form-control" placeholder="Contoh: Matematika" maxlength="160" />
-                    </div>
-                    <button type="submit" class="btn app-primary-button">Tambah Mata Pelajaran</button>
-                </form>
-            }
-        </section>
-    </div>
-</section>
+}
 
 @section Scripts {
     <script>
@@ -280,7 +366,6 @@
             if (!sourceSelect) {
                 return;
             }
-
             const sourceSections = Array.from(document.querySelectorAll('.copy-source-section'));
             const syncSource = () => {
                 const selectedYear = sourceSelect.value;
@@ -292,23 +377,16 @@
                     });
                 });
             };
-
             sourceSelect.addEventListener('change', syncSource);
             document.querySelectorAll('.select-all-button').forEach(button => {
                 button.addEventListener('click', () => {
-                    const sourceYear = button.dataset.source;
-                    const targetName = button.dataset.target;
-                    const section = sourceSections.find(item => item.dataset.sourceYear === sourceYear);
-                    if (!section) {
-                        return;
-                    }
-
-                    section.querySelectorAll(`input[name="${targetName}"]`).forEach(input => {
+                    const section = sourceSections.find(item => item.dataset.sourceYear === button.dataset.source);
+                    if (!section) return;
+                    section.querySelectorAll(`input[name="${button.dataset.target}"]`).forEach(input => {
                         input.checked = true;
                     });
                 });
             });
-
             syncSource();
         })();
     </script>

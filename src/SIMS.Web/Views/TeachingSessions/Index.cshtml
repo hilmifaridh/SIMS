@@ -1,0 +1,227 @@
+@using SIMS.Web.Modules.Attendance
+@model SIMS.Web.Controllers.TeachingSessionsPageViewModel
+@{
+    ViewData["Title"] = "Jadwal & Sesi Mengajar";
+    var options = Model.Options;
+    var hasActiveYear = options.ActiveAcademicYearId is not null;
+    var canCreate = hasActiveYear && options.Assignments.Count > 0;
+    var defaultDate = options.DefaultDate?.ToString("yyyy-MM-dd") ?? string.Empty;
+    var minYearDate = options.AcademicYearStartsOn?.ToString("yyyy-MM-dd") ?? string.Empty;
+    var maxYearDate = options.AcademicYearEndsOn?.ToString("yyyy-MM-dd") ?? string.Empty;
+
+    static string StatusLabel(TeachingSessionStatus status) => status switch
+    {
+        TeachingSessionStatus.Scheduled => "Terjadwal",
+        TeachingSessionStatus.Completed => "Selesai",
+        TeachingSessionStatus.Cancelled => "Dibatalkan",
+        _ => status.ToString()
+    };
+}
+
+<section class="dashboard-page">
+    <header class="dashboard-heading">
+        <div>
+            <p class="page-kicker">Kurikulum &amp; jurnal guru</p>
+            <h1>Jadwal &amp; Sesi Mengajar</h1>
+            <p>Kelola sesi pertemuan kelas dan catat presensi siswa berdasarkan penugasan guru aktif.</p>
+        </div>
+        <div class="module-toolbar-actions">
+            <span class="dashboard-period">@(options.ActiveAcademicYearName ?? "Belum ada tahun aktif")</span>
+            @if (Model.CanManage && canCreate)
+            {
+                <button type="button" class="btn app-primary-button btn-sm" data-bs-toggle="modal" data-bs-target="#addSessionModal">
+                    + Tambah Sesi
+                </button>
+            }
+        </div>
+    </header>
+
+    @if (TempData["StatusMessage"] is string statusMessage)
+    {
+        <div class="alert alert-success app-alert" role="status">@statusMessage</div>
+    }
+    @if (TempData["ErrorMessage"] is string errorMessage)
+    {
+        <div class="alert alert-danger app-alert" role="alert">@errorMessage</div>
+    }
+    @if (!hasActiveYear)
+    {
+        <div class="alert alert-warning app-alert">
+            Belum ada tahun ajaran aktif. Aktifkan tahun ajaran terlebih dahulu di menu
+            <a asp-controller="AcademicYears" asp-action="Index">Tahun Ajaran</a>.
+        </div>
+    }
+    else if (!canCreate)
+    {
+        <div class="alert alert-warning app-alert">
+            Belum ada penugasan mengajar pada tahun ajaran aktif. Buat penugasan terlebih dahulu di menu
+            <a asp-controller="TeachingAssignments" asp-action="Index">Penugasan Mengajar</a>.
+        </div>
+    }
+
+    <section class="dashboard-panel student-filter-panel">
+        <form asp-controller="TeachingSessions" asp-action="Index" method="get" class="student-filter-form">
+            <div class="form-field">
+                <label for="date" class="form-label">Filter tanggal</label>
+                <input id="date" name="date" type="date" value="@(Model.Date?.ToString("yyyy-MM-dd") ?? string.Empty)" class="form-control" />
+            </div>
+            <div class="form-field">
+                <label for="classGroupId" class="form-label">Filter rombel</label>
+                <select id="classGroupId" name="classGroupId" class="form-control">
+                    <option value="">Semua rombel</option>
+                    @foreach (var c in options.ClassGroups)
+                    {
+                        <option value="@c.Id" selected="@(Model.ClassGroupId == c.Id)">@c.Code · @c.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="student-filter-actions">
+                <button type="submit" class="btn app-primary-button btn-sm">Terapkan</button>
+                <a asp-controller="TeachingSessions" asp-action="Index" class="btn btn-outline-secondary btn-sm">Reset</a>
+            </div>
+        </form>
+    </section>
+
+    <section class="dashboard-panel">
+        <div class="panel-heading">
+            <div>
+                <p class="panel-kicker">Daftar sesi</p>
+                <h2>Pertemuan Kelas</h2>
+            </div>
+            <span class="panel-status">@Model.TotalItems sesi</span>
+        </div>
+
+        @if (Model.Sessions.Count == 0)
+        {
+            <div class="empty-state">
+                <strong>Belum ada sesi mengajar yang sesuai.</strong>
+                <span>@(Model.CanManage ? "Klik tombol + Tambah Sesi untuk menjadwalkan pertemuan." : "Belum ada jadwal tersedia.")</span>
+            </div>
+        }
+        else
+        {
+            <div class="student-list">
+                @foreach (var item in Model.Sessions)
+                {
+                    <article class="student-row">
+                        <div class="student-row-main">
+                            <span class="master-code">@item.ClassGroupCode</span>
+                            <div class="student-identity">
+                                <div class="student-name-line">
+                                    <strong>@item.SubjectCode · @item.SubjectName</strong>
+                                    <span class="student-badge student-badge-class">@item.TeacherName</span>
+                                    <span class="student-badge @(item.Status == TeachingSessionStatus.Cancelled ? "student-badge-inactive" : "student-badge-unassigned")">
+                                        @StatusLabel(item.Status)
+                                    </span>
+                                </div>
+                                <small>
+                                    @item.SessionDate.ToString("dd MMM yyyy") · Sesi @item.SessionNumber ·
+                                    @item.StartsAt.ToString("HH:mm") - @item.EndsAt.ToString("HH:mm") ·
+                                    Presensi tercatat: @item.AttendanceCount siswa
+                                </small>
+                            </div>
+                        </div>
+
+                        <div class="student-actions">
+                            @if (Model.CanReadAttendance)
+                            {
+                                <a asp-controller="Attendance" asp-action="Session" asp-route-id="@item.Id" class="btn btn-outline-success btn-sm">
+                                    @(item.AttendanceCount > 0 ? "Lihat Presensi" : "Isi Presensi")
+                                </a>
+                            }
+                            @if (Model.CanManage && item.AttendanceCount == 0 && item.Status != TeachingSessionStatus.Cancelled)
+                            {
+                                <form asp-controller="TeachingSessions" asp-action="Cancel" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@item.Id" />
+                                    <button type="submit" class="btn btn-outline-secondary btn-sm" onclick="return confirm('Batalkan sesi mengajar ini?');">Batalkan</button>
+                                </form>
+                            }
+                            @if (Model.CanManage && item.AttendanceCount == 0)
+                            {
+                                <form asp-controller="TeachingSessions" asp-action="Delete" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@item.Id" />
+                                    <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Hapus sesi mengajar ini?');">Hapus</button>
+                                </form>
+                            }
+                        </div>
+                    </article>
+                }
+            </div>
+
+            <div class="pagination-bar">
+                <span>Halaman @Model.Page dari @Model.TotalPages (@Model.TotalItems sesi)</span>
+                <nav aria-label="Paginasi sesi mengajar">
+                    <ul class="pagination pagination-sm">
+                        <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index" asp-route-page="@(Model.Page - 1)" asp-route-date="@(Model.Date?.ToString("yyyy-MM-dd"))" asp-route-classGroupId="@Model.ClassGroupId">Sebelumnya</a>
+                        </li>
+                        @for (var i = 1; i <= Model.TotalPages; i++)
+                        {
+                            <li class="page-item @(i == Model.Page ? "active" : "")">
+                                <a class="page-link" asp-action="Index" asp-route-page="@i" asp-route-date="@(Model.Date?.ToString("yyyy-MM-dd"))" asp-route-classGroupId="@Model.ClassGroupId">@i</a>
+                            </li>
+                        }
+                        <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index" asp-route-page="@(Model.Page + 1)" asp-route-date="@(Model.Date?.ToString("yyyy-MM-dd"))" asp-route-classGroupId="@Model.ClassGroupId">Berikutnya</a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+        }
+    </section>
+</section>
+
+@if (Model.CanManage && canCreate)
+{
+    <div class="modal fade" id="addSessionModal" tabindex="-1" aria-labelledby="addSessionModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content copy-master-modal">
+                <form asp-controller="TeachingSessions" asp-action="Create" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="modal-header">
+                        <div>
+                            <p class="panel-kicker">Jadwal baru</p>
+                            <h2 class="modal-title" id="addSessionModalLabel">Tambah Sesi Mengajar</h2>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-field">
+                            <label for="TeachingAssignmentId" class="form-label">Penugasan (Rombel · Mapel · Guru)</label>
+                            <select id="TeachingAssignmentId" name="TeachingAssignmentId" class="form-control" required>
+                                @foreach (var a in options.Assignments)
+                                {
+                                    <option value="@a.Id">@a.ClassGroupCode · @a.SubjectCode (@a.SubjectName) — @a.TeacherName</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label for="SessionDate" class="form-label">Tanggal Pertemuan</label>
+                            <input id="SessionDate" name="SessionDate" type="date" value="@defaultDate" min="@minYearDate" max="@maxYearDate" class="form-control" required />
+                        </div>
+                        <div class="form-field">
+                            <label for="SessionNumber" class="form-label">Sesi / Jam Ke-</label>
+                            <input id="SessionNumber" name="SessionNumber" type="number" min="1" max="20" value="1" class="form-control" required />
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-6 form-field">
+                                <label for="StartsAt" class="form-label">Jam Mulai</label>
+                                <input id="StartsAt" name="StartsAt" type="time" value="07:30" class="form-control" required />
+                            </div>
+                            <div class="col-6 form-field">
+                                <label for="EndsAt" class="form-label">Jam Selesai</label>
+                                <input id="EndsAt" name="EndsAt" type="time" value="09:00" class="form-control" required />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn app-primary-button">Simpan Sesi</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}

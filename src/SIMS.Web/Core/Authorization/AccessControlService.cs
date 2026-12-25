@@ -78,9 +78,9 @@ public sealed class AccessControlService(
             x.ScopeKind == DataScopeKind.School ||
             (x.ScopeKind == DataScopeKind.AcademicYear && target.AcademicYearId != null && x.ScopeId == target.AcademicYearId) ||
             (x.ScopeKind == DataScopeKind.ClassGroup && target.ClassGroupId != null &&
-             x.ScopeId == target.ClassGroupId && ScopeYearMatches(x.AcademicYearId, target.AcademicYearId)) ||
+             x.ScopeId == target.ClassGroupId && (x.AcademicYearId == null || x.AcademicYearId == target.AcademicYearId)) ||
             (x.ScopeKind == DataScopeKind.TeachingAssignment && target.TeachingAssignmentId != null &&
-             x.ScopeId == target.TeachingAssignmentId && ScopeYearMatches(x.AcademicYearId, target.AcademicYearId)) ||
+             x.ScopeId == target.TeachingAssignmentId && (x.AcademicYearId == null || x.AcademicYearId == target.AcademicYearId)) ||
             (x.ScopeKind == DataScopeKind.StudentSet && target.StudentId != null && target.AcademicYearId != null &&
              x.StudentScopes.Any(s => s.StudentId == target.StudentId && s.AcademicYearId == target.AcademicYearId &&
                                       s.ValidFrom <= today && (s.ValidTo == null || s.ValidTo >= today))) ||
@@ -89,7 +89,4 @@ public sealed class AccessControlService(
             (x.ScopeKind == DataScopeKind.Self && target.OwnerUserId == userId),
             cancellationToken);
     }
-
-    private static bool ScopeYearMatches(Guid? assignmentYearId, Guid? targetYearId) =>
-        assignmentYearId == null || assignmentYearId == targetYearId;
 }

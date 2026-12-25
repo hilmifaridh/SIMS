@@ -1,0 +1,358 @@
+@model SIMS.Web.Controllers.StaffPageViewModel
+@{
+    ViewData["Title"] = "Akun Guru & Staf";
+}
+
+<section class="dashboard-page">
+    <header class="dashboard-heading">
+        <div>
+            <p class="page-kicker">Operator &amp; kepegawaian</p>
+            <h1>Akun Guru &amp; Staf</h1>
+            <p>Buat akun guru atau staf sekolah, kelola status aktif, dan tetapkan role sesuai tugas.</p>
+        </div>
+        <div class="module-toolbar-actions">
+            <span class="dashboard-period">@(Model.Options.ActiveAcademicYearName ?? "Belum ada tahun aktif")</span>
+            @if (Model.CanManageUsers)
+            {
+                <a asp-controller="Staff" asp-action="DownloadTemplate" class="btn btn-outline-success btn-sm">Download Template</a>
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#importStaffModal">Import Excel</button>
+                <button type="button" class="btn app-primary-button btn-sm" data-bs-toggle="modal" data-bs-target="#addStaffModal">+ Tambah Guru / Staf</button>
+            }
+        </div>
+    </header>
+
+    @if (TempData["StatusMessage"] is string statusMessage)
+    {
+        <div class="alert alert-success app-alert" role="status">@statusMessage</div>
+    }
+    @if (TempData["ErrorMessage"] is string errorMessage)
+    {
+        <div class="alert alert-danger app-alert" role="alert">@errorMessage</div>
+    }
+    @if (Model.ImportResult is { Succeeded: false } failedImport && failedImport.Errors.Count > 0)
+    {
+        <section class="dashboard-panel import-error-panel" role="alert">
+            <div class="panel-heading">
+                <div>
+                    <p class="panel-kicker">Validasi import Excel</p>
+                    <h2>Rincian Baris Bermasalah (@failedImport.Errors.Count dari @failedImport.TotalRows baris)</h2>
+                </div>
+            </div>
+            <div class="import-error-list">
+                @foreach (var err in failedImport.Errors)
+                {
+                    <div class="import-error-row">
+                        <span class="master-code">Baris @err.RowNumber</span>
+                        <span>@err.Message</span>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+
+    <section class="dashboard-panel student-filter-panel">
+        <form asp-controller="Staff" asp-action="Index" method="get" class="student-filter-form">
+            <div class="form-field">
+                <label for="search" class="form-label">Cari guru/staf</label>
+                <input id="search" name="search" value="@Model.Search" class="form-control" placeholder="Nama, email, atau NIP..." />
+            </div>
+            <label class="student-filter-check">
+                <input type="checkbox" name="includeInactive" value="true" checked="@Model.IncludeInactive" />
+                <span>Tampilkan akun nonaktif</span>
+            </label>
+            <div class="student-filter-actions">
+                <button type="submit" class="btn app-primary-button btn-sm">Terapkan</button>
+                <a asp-controller="Staff" asp-action="Index" class="btn btn-outline-secondary btn-sm">Reset</a>
+            </div>
+        </form>
+    </section>
+
+    <section class="dashboard-panel">
+        <div class="panel-heading">
+            <div>
+                <p class="panel-kicker">Direktori akun</p>
+                <h2>Daftar Guru &amp; Staf</h2>
+            </div>
+            <span class="panel-status">@Model.TotalItems akun</span>
+        </div>
+
+        @if (Model.Staff.Count == 0)
+        {
+            <div class="empty-state">
+                <strong>Belum ada akun guru/staf yang sesuai.</strong>
+                <span>Klik <strong>+ Tambah Guru / Staf</strong> atau gunakan <strong>Import Excel</strong>.</span>
+            </div>
+        }
+        else
+        {
+            <div class="student-list">
+                @foreach (var member in Model.Staff)
+                {
+                    <article class="student-row">
+                        <div class="student-row-main">
+                            <span class="master-code">@(member.EmployeeNumber ?? "STAF")</span>
+                            <div class="student-identity">
+                                <div class="student-name-line">
+                                    <strong>@member.DisplayName</strong>
+                                    @if (!member.IsActive)
+                                    {
+                                        <span class="student-badge student-badge-inactive">Nonaktif</span>
+                                    }
+                                    @foreach (var role in member.Roles)
+                                    {
+                                        <span class="student-badge student-badge-class">
+                                            @role.RoleName
+                                            @if (Model.CanAssignRoles)
+                                            {
+                                                <form asp-controller="Staff" asp-action="RevokeRole" method="post" class="d-inline ms-1">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="roleAssignmentId" value="@role.Id" />
+                                                    <button type="submit" class="btn btn-link btn-sm p-0 text-danger text-decoration-none" title="Cabut role" onclick="return confirm('Cabut role @role.RoleName dari @member.DisplayName?');">×</button>
+                                                </form>
+                                            }
+                                        </span>
+                                    }
+                                </div>
+                                <small>@member.Email · Bergabung @member.JoinedOn.ToString("dd MMM yyyy")</small>
+                            </div>
+                        </div>
+
+                        @if (Model.CanManageUsers || Model.CanAssignRoles)
+                        {
+                            <div class="student-actions">
+                                @if (Model.CanManageUsers)
+                                {
+                                    <button type="button"
+                                            class="btn btn-outline-secondary btn-sm js-edit-staff"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#editStaffModal"
+                                            data-membership-id="@member.MembershipId"
+                                            data-display-name="@member.DisplayName"
+                                            data-employee-number="@(member.EmployeeNumber ?? string.Empty)"
+                                            data-is-active="@member.IsActive.ToString().ToLowerInvariant()">
+                                        Edit
+                                    </button>
+                                }
+                                @if (Model.CanAssignRoles)
+                                {
+                                    <button type="button"
+                                            class="btn btn-outline-success btn-sm js-assign-role"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#assignRoleModal"
+                                            data-membership-id="@member.MembershipId"
+                                            data-display-name="@member.DisplayName">
+                                        Tambah Role
+                                    </button>
+                                }
+                            </div>
+                        }
+                    </article>
+                }
+            </div>
+
+            <div class="pagination-bar">
+                <span>Halaman @Model.Page dari @Model.TotalPages (@Model.TotalItems akun)</span>
+                <nav aria-label="Paginasi guru dan staf">
+                    <ul class="pagination pagination-sm">
+                        <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index" asp-route-page="@(Model.Page - 1)" asp-route-search="@Model.Search" asp-route-includeInactive="@Model.IncludeInactive">Sebelumnya</a>
+                        </li>
+                        @for (var i = 1; i <= Model.TotalPages; i++)
+                        {
+                            <li class="page-item @(i == Model.Page ? "active" : "")">
+                                <a class="page-link" asp-action="Index" asp-route-page="@i" asp-route-search="@Model.Search" asp-route-includeInactive="@Model.IncludeInactive">@i</a>
+                            </li>
+                        }
+                        <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index" asp-route-page="@(Model.Page + 1)" asp-route-search="@Model.Search" asp-route-includeInactive="@Model.IncludeInactive">Berikutnya</a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+        }
+    </section>
+</section>
+
+@if (Model.CanManageUsers)
+{
+    <div class="modal fade" id="addStaffModal" tabindex="-1" aria-labelledby="addStaffModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content copy-master-modal">
+                <form asp-controller="Staff" asp-action="Create" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="modal-header">
+                        <div>
+                            <p class="panel-kicker">Registrasi akun</p>
+                            <h2 class="modal-title" id="addStaffModalLabel">Tambah Guru / Staf</h2>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-field">
+                            <label for="CreateDisplayName" class="form-label">Nama Lengkap</label>
+                            <input id="CreateDisplayName" name="DisplayName" class="form-control" placeholder="Contoh: Budi Santoso, S.Pd." maxlength="150" required />
+                        </div>
+                        <div class="form-field">
+                            <label for="CreateEmail" class="form-label">Email Login</label>
+                            <input id="CreateEmail" name="Email" type="email" class="form-control" placeholder="guru@sekolah.sch.id" maxlength="256" required />
+                        </div>
+                        <div class="form-field">
+                            <label for="CreatePassword" class="form-label">Password Awal</label>
+                            <input id="CreatePassword" name="Password" type="password" class="form-control" minlength="12" required />
+                            <small class="form-text text-muted">Min. 12 karakter, ada huruf besar, kecil, angka, dan simbol.</small>
+                        </div>
+                        <div class="form-field">
+                            <label for="CreateEmployeeNumber" class="form-label">NIP / Kode Pegawai (opsional)</label>
+                            <input id="CreateEmployeeNumber" name="EmployeeNumber" class="form-control" placeholder="Contoh: GUR-001" maxlength="40" />
+                        </div>
+                        @if (Model.CanAssignRoles)
+                        {
+                            <div class="form-field">
+                                <label for="CreateRoleCodes" class="form-label">Role Awal (opsional)</label>
+                                <select id="CreateRoleCodes" name="RoleCodes" class="form-control" multiple size="5">
+                                    @foreach (var role in Model.Options.Roles)
+                                    {
+                                        <option value="@role.Code">@role.Name</option>
+                                    }
+                                </select>
+                                <small class="form-text text-muted">Tahan Ctrl/Cmd untuk memilih lebih dari satu role.</small>
+                            </div>
+                        }
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn app-primary-button">Buat Akun</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="importStaffModal" tabindex="-1" aria-labelledby="importStaffModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content copy-master-modal">
+                <form asp-controller="Staff" asp-action="ImportExcel" method="post" enctype="multipart/form-data">
+                    @Html.AntiForgeryToken()
+                    <div class="modal-header">
+                        <div>
+                            <p class="panel-kicker">Input massal</p>
+                            <h2 class="modal-title" id="importStaffModalLabel">Import Guru &amp; Staf dari Excel</h2>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small text-muted mb-3">
+                            Unduh template resmi (berisi daftar kode role aktif), isi data akun, lalu unggah file <code>.xlsx</code>. Semua baris divalidasi sebelum disimpan.
+                        </p>
+                        <div class="mb-3">
+                            <a asp-controller="Staff" asp-action="DownloadTemplate" class="btn btn-outline-success btn-sm">Download Template Excel</a>
+                        </div>
+                        <div class="form-field">
+                            <label for="staffExcelFile" class="form-label">File Excel (.xlsx)</label>
+                            <input id="staffExcelFile" type="file" name="file" accept=".xlsx" class="form-control" required />
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn app-primary-button">Upload &amp; Import</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="editStaffModal" tabindex="-1" aria-labelledby="editStaffModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content copy-master-modal">
+                <form asp-controller="Staff" asp-action="Update" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="editStaffMembershipId" name="membershipId" />
+                    <div class="modal-header">
+                        <div>
+                            <p class="panel-kicker">Data kepegawaian</p>
+                            <h2 class="modal-title" id="editStaffModalLabel">Edit Akun Guru/Staf</h2>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-field">
+                            <label for="editStaffDisplayName" class="form-label">Nama Lengkap</label>
+                            <input id="editStaffDisplayName" name="DisplayName" class="form-control" maxlength="150" required />
+                        </div>
+                        <div class="form-field">
+                            <label for="editStaffEmployeeNumber" class="form-label">NIP / Kode Pegawai (opsional)</label>
+                            <input id="editStaffEmployeeNumber" name="EmployeeNumber" class="form-control" maxlength="40" />
+                        </div>
+                        <label class="student-filter-check">
+                            <input type="checkbox" id="editStaffIsActive" name="IsActive" value="true" />
+                            <input type="hidden" name="IsActive" value="false" />
+                            <span>Akun aktif di sekolah</span>
+                        </label>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn app-primary-button">Simpan Perubahan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@if (Model.CanAssignRoles)
+{
+    <div class="modal fade" id="assignRoleModal" tabindex="-1" aria-labelledby="assignRoleModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content copy-master-modal">
+                <form asp-controller="Staff" asp-action="AssignRole" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" id="assignRoleMembershipId" name="MembershipId" />
+                    <div class="modal-header">
+                        <div>
+                            <p class="panel-kicker">Manajemen hak akses</p>
+                            <h2 class="modal-title" id="assignRoleModalLabel">Tambah Role</h2>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-3">Akun: <strong id="assignRoleDisplayName"></strong></p>
+                        <div class="form-field">
+                            <label for="assignRoleCode" class="form-label">Role</label>
+                            <select id="assignRoleCode" name="RoleCode" class="form-control" required>
+                                @foreach (var role in Model.Options.Roles)
+                                {
+                                    <option value="@role.Code">@role.Name</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn app-primary-button">Tambahkan Role</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        (() => {
+            document.querySelectorAll('.js-edit-staff').forEach(button => {
+                button.addEventListener('click', () => {
+                    document.getElementById('editStaffMembershipId').value = button.dataset.membershipId || '';
+                    document.getElementById('editStaffDisplayName').value = button.dataset.displayName || '';
+                    document.getElementById('editStaffEmployeeNumber').value = button.dataset.employeeNumber || '';
+                    document.getElementById('editStaffIsActive').checked = button.dataset.isActive === 'true';
+                });
+            });
+            document.querySelectorAll('.js-assign-role').forEach(button => {
+                button.addEventListener('click', () => {
+                    document.getElementById('assignRoleMembershipId').value = button.dataset.membershipId || '';
+                    document.getElementById('assignRoleDisplayName').textContent = button.dataset.displayName || '';
+                });
+            });
+        })();
+    </script>
+}
