@@ -948,7 +948,62 @@ public sealed class FoundationTests
             CancellationToken cancellationToken = default) =>
             Task.FromResult(permissionCode == "academic.student.read");
     }
+    [Fact]
 
+    public async Task GuruMapelWithSchoolScopeCanOnlyAccessOwnTeachingAssignment()
+    {
+        var schoolId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var membershipId = Guid.NewGuid();
+        var roleId = Guid.NewGuid();
+        var permissionId = Guid.NewGuid();
+        var ownAssignmentId = Guid.NewGuid();
+        var otherAssignmentId = Guid.NewGuid();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var requestContext = new RequestContext(schoolId, userId, membershipId);
+        await using var db = CreateContext(Guid.NewGuid().ToString(), requestContext);
+
+        TeachingAssignment Assignment(Guid id, Guid teacherId) => new()
+        {
+            Id = id,
+            SchoolId = schoolId,
+            AcademicYearId = Guid.NewGuid(),
+            ClassGroupId = Guid.NewGuid(),
+            SubjectId = Guid.NewGuid(),
+            TeacherMembershipId = teacherId,
+            StartsOn = today.AddDays(-10)
+        };
+
+        db.AddRange(
+            new School { Id = schoolId, Name = "School", TimeZoneId = "UTC" },
+            new ApplicationUser { Id = userId, UserName = "guru.a@example.test", DisplayName = "Guru A" },
+            new SchoolMembership { Id = membershipId, SchoolId = schoolId, UserId = userId, JoinedOn = today, IsActive = true },
+            new RoleDefinition { Id = roleId, Code = "guru-mapel", Name = "Guru Mapel" },
+            new PermissionDefinition { Id = permissionId, Code = "jurnal.presensi.create", Description = "Record attendance" },
+            new RolePermission { RoleDefinitionId = roleId, PermissionDefinitionId = permissionId },
+            Assignment(ownAssignmentId, membershipId),
+            Assignment(otherAssignmentId, Guid.NewGuid()),
+            new UserRoleAssignment
+            {
+                SchoolId = schoolId,
+                MembershipId = membershipId,
+                RoleDefinitionId = roleId,
+                ScopeKind = DataScopeKind.School,
+                ValidFrom = today.AddDays(-1),
+                AssignedByUserId = userId,
+                AssignedAtUtc = DateTimeOffset.UtcNow
+            });
+        await db.SaveChangesAsync();
+
+        var access = new AccessControlService(db, requestContext, TimeProvider.System);
+
+        Assert.True(await access.IsAllowedAsync(
+            "jurnal.presensi.create", new AccessTarget(TeachingAssignmentId: ownAssignmentId)));
+        Assert.False(await access.IsAllowedAsync(
+            "jurnal.presensi.create", new AccessTarget(TeachingAssignmentId: otherAssignmentId)));
+        Assert.False(await access.IsAllowedAsync("jurnal.presensi.create", new AccessTarget()));
+    }
+    
     private sealed class RequestContext(Guid schoolId, Guid? userId = null, Guid? membershipId = null) : ICurrentRequestContext
     {
         public Guid? SchoolId { get; } = schoolId;

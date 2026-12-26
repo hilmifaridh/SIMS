@@ -31,9 +31,14 @@ public sealed class TeachingSessionService(
         CancellationToken cancellationToken = default)
     {
         var schoolId = RequireSchoolId();
-        var canRead = await accessControl.IsAllowedAsync("jurnal.presensi.read", new AccessTarget(), cancellationToken)
+        /*var canRead = await accessControl.IsAllowedAsync("jurnal.presensi.read", new AccessTarget(), cancellationToken)
             || await accessControl.IsAllowedAsync("academic.assignment.read", new AccessTarget(), cancellationToken);
         if (!canRead)
+        {*/
+        var canReadAll = await accessControl.IsAllowedAsync("jurnal.presensi.read", new AccessTarget(), cancellationToken)
+            || await accessControl.IsAllowedAsync("academic.assignment.manage", new AccessTarget(), cancellationToken);
+        if (!canReadAll &&
+            !await accessControl.IsAllowedAsync("academic.assignment.read", new AccessTarget(), cancellationToken))
         {
             throw new UnauthorizedAccessException("The active role cannot read teaching sessions.");
         }
@@ -47,6 +52,13 @@ public sealed class TeachingSessionService(
         var query = dbContext.TeachingSessions
             .AsNoTracking()
             .Where(x => x.SchoolId == schoolId && x.AcademicYearId == activeYear.Id);
+        
+        if (!canReadAll)
+        {
+            var membershipId = requestContext.MembershipId;
+            query = query.Where(x => dbContext.TeachingAssignments.Any(t =>
+                t.Id == x.TeachingAssignmentId && t.TeacherMembershipId == membershipId));
+        }
 
         if (date is DateOnly filterDate)
         {
@@ -315,17 +327,28 @@ public sealed class TeachingSessionService(
     public async Task<AttendanceSheetViewModel> GetAttendanceSheetAsync(Guid teachingSessionId, CancellationToken cancellationToken = default)
     {
         var schoolId = RequireSchoolId();
-        var canRead = await accessControl.IsAllowedAsync("jurnal.presensi.read", new AccessTarget(), cancellationToken);
+        /*var canRead = await accessControl.IsAllowedAsync("jurnal.presensi.read", new AccessTarget(), cancellationToken);
         if (!canRead)
         {
             throw new UnauthorizedAccessException("The active role cannot read attendance.");
-        }
+        }*/
 
         var session = await dbContext.TeachingSessions
             .AsNoTracking()
             .SingleOrDefaultAsync(x => x.Id == teachingSessionId && x.SchoolId == schoolId, cancellationToken)
             ?? throw new KeyNotFoundException("Sesi mengajar tidak ditemukan.");
-
+        var canRead = await accessControl.IsAllowedAsync(
+            "jurnal.presensi.read",
+            new AccessTarget(
+                AcademicYearId: session.AcademicYearId,
+                ClassGroupId: session.ClassGroupId,
+                TeachingAssignmentId: session.TeachingAssignmentId),
+            cancellationToken);
+        if (!canRead)
+        {
+            throw new UnauthorizedAccessException("The active role cannot read attendance.");
+        }
+        
         var assignment = await dbContext.TeachingAssignments
             .AsNoTracking()
             .SingleAsync(x => x.Id == session.TeachingAssignmentId && x.SchoolId == schoolId, cancellationToken);

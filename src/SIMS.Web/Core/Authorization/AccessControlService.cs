@@ -74,8 +74,21 @@ public sealed class AccessControlService(
                         x.RoleDefinition.IsEnabled &&
                         x.RoleDefinition.RolePermissions.Any(rp => rp.PermissionDefinition.Code == permissionCode));
 
+        /*return await validAssignments.AnyAsync(x =>
+            x.ScopeKind == DataScopeKind.School ||*/
+                // Guru Mapel ber-scope School hanya berlaku untuk penugasan mengajarnya sendiri (izin jurnal.*).
+        var teachesTarget = target.TeachingAssignmentId is Guid assignmentId &&
+            await dbContext.TeachingAssignments.AnyAsync(t =>
+                t.Id == assignmentId &&
+                t.SchoolId == schoolId &&
+                t.TeacherMembershipId == membershipId &&
+                (t.EndsOn == null || t.EndsOn >= today),
+                cancellationToken);
+        var limitToOwnTeaching = permissionCode.StartsWith("jurnal.", StringComparison.Ordinal) && !teachesTarget;
+
         return await validAssignments.AnyAsync(x =>
-            x.ScopeKind == DataScopeKind.School ||
+            (x.ScopeKind == DataScopeKind.School &&
+             (!limitToOwnTeaching || x.RoleDefinition.Code != "guru-mapel")) ||
             (x.ScopeKind == DataScopeKind.AcademicYear && target.AcademicYearId != null && x.ScopeId == target.AcademicYearId) ||
             (x.ScopeKind == DataScopeKind.ClassGroup && target.ClassGroupId != null &&
              x.ScopeId == target.ClassGroupId && (x.AcademicYearId == null || x.AcademicYearId == target.AcademicYearId)) ||

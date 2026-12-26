@@ -2,13 +2,16 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SIMS.Web.Core.Authorization;
 using SIMS.Web.Modules.Attendance;
+using SIMS.Web.Core;
 
 namespace SIMS.Web.Controllers;
 
 [Authorize]
 public sealed class TeachingSessionsController(
     ITeachingSessionService sessionService,
-    IAccessControlService accessControl) : Controller
+    /*IAccessControlService accessControl) : Controller*/
+    IAccessControlService accessControl,
+    ICurrentRequestContext requestContext) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Index(
@@ -28,7 +31,9 @@ public sealed class TeachingSessionsController(
 
             var options = await sessionService.GetPageOptionsAsync(cancellationToken);
             var canManage = await accessControl.IsAllowedAsync("academic.assignment.manage", new AccessTarget(), cancellationToken);
-            var canReadAttendance = await accessControl.IsAllowedAsync("jurnal.presensi.read", new AccessTarget(), cancellationToken);
+            //var canReadAttendance = await accessControl.IsAllowedAsync("jurnal.presensi.read", new AccessTarget(), cancellationToken);
+            var canReadAttendance = await accessControl.IsAllowedAsync("jurnal.presensi.read", new AccessTarget(), cancellationToken)
+                || allSessions.Any(x => x.TeacherMembershipId == requestContext.MembershipId);
             return View(new TeachingSessionsPageViewModel(paged, options, date, classGroupId, canManage, canReadAttendance, page, totalPages, totalItems));
         }
         catch (UnauthorizedAccessException)
