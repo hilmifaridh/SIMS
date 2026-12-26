@@ -219,6 +219,23 @@ public sealed class FoundationTests
             sessionId,
             [new AttendanceInput(Guid.NewGuid(), AttendanceStatus.Present)]));
 
+                // Tanpa izin update, koreksi ditolak.
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.RecordAsync(
+            sessionId,
+            [new AttendanceInput(enrollmentId, AttendanceStatus.Sick)]));
+
+        var updatePermissionId = Guid.NewGuid();
+        db.AddRange(
+            new PermissionDefinition { Id = updatePermissionId, Code = "jurnal.presensi.update", Description = "Correct attendance" },
+            new RolePermission { RoleDefinitionId = roleId, PermissionDefinitionId = updatePermissionId });
+        await db.SaveChangesAsync();
+
+        await service.RecordAsync(sessionId, [new AttendanceInput(enrollmentId, AttendanceStatus.Sick, "Surat dokter")]);
+
+        Assert.Equal(AttendanceStatus.Sick, record.Status);
+        Assert.Equal(1, record.Version);
+        Assert.Equal(2, await db.AttendanceAuditEntries.CountAsync());
+        
         var assignment = await db.UserRoleAssignments.SingleAsync();
         assignment.IsRevoked = true;
         await db.SaveChangesAsync();

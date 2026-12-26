@@ -87,7 +87,7 @@
                                     </td>
                                     <td><strong>@st.FullName</strong></td>
                                     <td>
-                                        <select name="rows[@i].Status" class="form-select form-select-sm js-attendance-status" disabled="@(!Model.CanRecord || alreadyRecorded)">
+                                        <select name="rows[@i].Status" class="form-select form-select-sm js-attendance-status" disabled="@(!Model.CanRecord)">
                                             <option value="@AttendanceStatus.Present" selected="@(selectedStatus == AttendanceStatus.Present)">Hadir</option>
                                             <option value="@AttendanceStatus.Sick" selected="@(selectedStatus == AttendanceStatus.Sick)">Sakit</option>
                                             <option value="@AttendanceStatus.Permission" selected="@(selectedStatus == AttendanceStatus.Permission)">Izin</option>
@@ -95,7 +95,7 @@
                                         </select>
                                     </td>
                                     <td>
-                                        <input name="rows[@i].Note" value="@st.Note" class="form-control form-control-sm" maxlength="500" placeholder="Keterangan..." disabled="@(!Model.CanRecord || alreadyRecorded)" />
+                                        <input name="rows[@i].Note" value="@st.Note" class="form-control form-control-sm" maxlength="500" placeholder="Keterangan..." disabled="@(!Model.CanRecord)" />
                                     </td>
                                 </tr>
                             }
@@ -103,10 +103,10 @@
                     </table>
                 </div>
 
-                @if (Model.CanRecord && !alreadyRecorded)
+                @if (Model.CanRecord)
                 {
                     <div class="d-flex justify-content-end mt-3">
-                        <button type="submit" class="btn app-primary-button btn-sm">Simpan Presensi</button>
+                        <button type="submit" class="btn app-primary-button btn-sm">@(alreadyRecorded ? "Simpan Koreksi" : "Simpan Presensi")</button>
                     </div>
                 }
             </form>

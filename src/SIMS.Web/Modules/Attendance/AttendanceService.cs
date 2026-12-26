@@ -66,7 +66,7 @@ public sealed class AttendanceService(
             throw new InvalidOperationException("Attendance can only be recorded in an active academic year.");
         }
 
-        var allowed = await accessControl.IsAllowedAsync(
+        /*var allowed = await accessControl.IsAllowedAsync(
             "jurnal.presensi.create",
             new AccessTarget(
                 AcademicYearId: session.AcademicYearId,
@@ -105,6 +105,67 @@ public sealed class AttendanceService(
         });
 
         dbContext.AttendanceRecords.AddRange(records);
+        await dbContext.SaveChangesAsync(cancellationToken);*/
+        var enrollmentIds = attendance.Select(x => x.EnrollmentId).ToArray();
+        var enrollments = await dbContext.StudentEnrollments
+            .Where(x => enrollmentIds.Contains(x.Id) &&
+                        x.AcademicYearId == session.AcademicYearId &&
+                        x.ClassGroupId == session.ClassGroupId &&
+                        x.StartsOn <= session.SessionDate &&
+                        (x.EndsOn == null || x.EndsOn >= session.SessionDate))
+            .ToDictionaryAsync(x => x.Id, cancellationToken);
+        if (enrollments.Count != attendance.Count)
+        {
+            throw new InvalidOperationException("Every student must have an enrollment valid for this class and session date.");
+        }
+
+        var existing = await dbContext.AttendanceRecords
+            .Where(x => x.TeachingSessionId == session.Id)
+            .ToDictionaryAsync(x => x.EnrollmentId, cancellationToken);
+
+        var newInputs = attendance.Where(x => !existing.ContainsKey(x.EnrollmentId)).ToArray();
+        var corrections = attendance
+            .Where(x => existing.TryGetValue(x.EnrollmentId, out var record) &&
+                        (record.Status != x.Status || record.Note != x.Note))
+            .ToArray();
+
+        var target = new AccessTarget(
+            AcademicYearId: session.AcademicYearId,
+            ClassGroupId: session.ClassGroupId,
+            TeachingAssignmentId: session.TeachingAssignmentId);
+
+        if (newInputs.Length > 0 &&
+            !await accessControl.IsAllowedAsync("jurnal.presensi.create", target, cancellationToken))
+        {
+            throw new UnauthorizedAccessException("The active role is not assigned to this teaching session.");
+        }
+
+        if (corrections.Length > 0 &&
+            !await accessControl.IsAllowedAsync("jurnal.presensi.update", target, cancellationToken))
+        {
+            throw new UnauthorizedAccessException("The active role cannot correct attendance for this session.");
+        }
+
+        foreach (var input in corrections)
+        {
+            var record = existing[input.EnrollmentId];
+            record.Status = input.Status;
+            record.Note = input.Note;
+        }
+
+        dbContext.AttendanceRecords.AddRange(newInputs.Select(input => new AttendanceRecord
+        {
+            SchoolId = schoolId,
+            AcademicYearId = session.AcademicYearId,
+            ClassGroupId = session.ClassGroupId,
+            TeachingSessionId = session.Id,
+            EnrollmentId = input.EnrollmentId,
+            StudentId = enrollments[input.EnrollmentId].StudentId,
+            Status = input.Status,
+            Note = input.Note,
+            RecordedByMembershipId = actorId
+        }));
+
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 }
