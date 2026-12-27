@@ -33,6 +33,12 @@
                         <span class="nav-icon">▤</span><span>Jadwal &amp; Presensi</span>
                     </a>
                 }
+                @if (HasAny("academic.assignment.manage"))
+                {
+                    <a class="workspace-nav-link @(currentController == "Schedules" ? "active" : string.Empty)" asp-controller="Schedules" asp-action="Index">
+                        <span class="nav-icon">▦</span><span>Jadwal Mingguan</span>
+                    </a>
+                }
                 @if (HasAny("academic.year.read", "academic.year.manage"))
                 {
                     <a class="workspace-nav-link @(currentController == "AcademicYears" ? "active" : string.Empty)" asp-controller="AcademicYears" asp-action="Index">

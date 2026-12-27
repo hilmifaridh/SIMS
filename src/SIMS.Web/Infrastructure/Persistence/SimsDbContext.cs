@@ -11,7 +11,7 @@ using SIMS.Web.Modules.Schools;
 
 namespace SIMS.Web.Infrastructure.Persistence;
 
-public sealed class SimsDbContext(
+public sealed partial class SimsDbContext(
     DbContextOptions<SimsDbContext> options,
     ICurrentRequestContext requestContext)
     : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
@@ -41,6 +41,7 @@ public sealed class SimsDbContext(
         ConfigureAccess(builder);
         ConfigureAcademics(builder);
         ConfigureAttendance(builder);
+        ConfigureScheduling(builder);
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)

@@ -819,6 +819,89 @@ namespace SIMS.Web.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SIMS.Web.Modules.Scheduling.CalendarEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AcademicYearId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("EndsOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<Guid>("SchoolId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SchoolId", "AcademicYearId", "StartsOn");
+
+                    b.ToTable("CalendarEvents", t =>
+                        {
+                            t.HasCheckConstraint("CK_CalendarEvent_DateRange", "\"StartsOn\" <= \"EndsOn\"");
+                        });
+                });
+
+            modelBuilder.Entity("SIMS.Web.Modules.Scheduling.WeeklySchedule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AcademicYearId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClassGroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Day")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<TimeOnly>("EndsAt")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<Guid>("SchoolId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SessionNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<TimeOnly>("StartsAt")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<Guid>("TeachingAssignmentId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SchoolId", "AcademicYearId", "ClassGroupId", "TeachingAssignmentId");
+
+                    b.HasIndex("SchoolId", "ClassGroupId", "Day", "SessionNumber")
+                        .IsUnique();
+
+                    b.ToTable("WeeklySchedules", t =>
+                        {
+                            t.HasCheckConstraint("CK_WeeklySchedule_TimeRange", "\"StartsAt\" < \"EndsAt\"");
+                        });
+                });
+
             modelBuilder.Entity("SIMS.Web.Modules.Schools.School", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1125,6 +1208,26 @@ namespace SIMS.Web.Infrastructure.Persistence.Migrations
                         .HasForeignKey("SchoolId", "AcademicYearId", "ClassGroupId", "TeachingAssignmentId")
                         .HasPrincipalKey("SchoolId", "AcademicYearId", "ClassGroupId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SIMS.Web.Modules.Scheduling.CalendarEvent", b =>
+                {
+                    b.HasOne("SIMS.Web.Modules.Academics.AcademicYear", null)
+                        .WithMany()
+                        .HasForeignKey("SchoolId", "AcademicYearId")
+                        .HasPrincipalKey("SchoolId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SIMS.Web.Modules.Scheduling.WeeklySchedule", b =>
+                {
+                    b.HasOne("SIMS.Web.Modules.Academics.TeachingAssignment", null)
+                        .WithMany()
+                        .HasForeignKey("SchoolId", "AcademicYearId", "ClassGroupId", "TeachingAssignmentId")
+                        .HasPrincipalKey("SchoolId", "AcademicYearId", "ClassGroupId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

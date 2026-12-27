@@ -11,6 +11,7 @@ using SIMS.Web.Modules.Attendance;
 using SIMS.Web.Modules.Onboarding;
 using SIMS.Web.Modules.Academics;
 using SIMS.Web.Modules.Staff;
+using SIMS.Web.Modules.Scheduling;
 
 var bootstrapSchoolCommand = args.Contains("--bootstrap-school", StringComparer.Ordinal);
 var applicationArgs = bootstrapSchoolCommand
@@ -35,6 +36,7 @@ builder.Services.AddScoped<IAcademicMasterService, AcademicMasterService>();
 builder.Services.AddScoped<IStudentEnrollmentService, StudentEnrollmentService>();
 builder.Services.AddScoped<IStaffService, StaffService>();
 builder.Services.AddScoped<ITeachingAssignmentService, TeachingAssignmentService>();
+builder.Services.AddScoped<IScheduleService, ScheduleService>();
 builder.Services.AddScoped<IActiveSchoolMembershipValidator, ActiveSchoolMembershipValidator>();
 builder.Services.AddSingleton(TimeProvider.System);
 

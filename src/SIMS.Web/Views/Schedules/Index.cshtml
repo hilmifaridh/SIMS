@@ -1,0 +1,121 @@
+@using SIMS.Web.Modules.Scheduling
+@model SchedulePage
+@{
+    ViewData["Title"] = "Jadwal Mingguan";
+    var min = Model.YearStartsOn?.ToString("yyyy-MM-dd");
+    var max = Model.YearEndsOn?.ToString("yyyy-MM-dd");
+    var dayNames = new[] { "Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu" };
+}
+
+<section class="dashboard-page">
+    <header class="dashboard-heading">
+        <div>
+            <p class="page-kicker">Kurikulum &amp; penjadwalan</p>
+            <h1>Jadwal Mingguan &amp; Kalender</h1>
+            <p>Isi kalender dan jadwal sekali, lalu buat sesi satu semester sekaligus.</p>
+        </div>
+        <span class="dashboard-period">@(Model.AcademicYearName ?? "Belum ada tahun aktif")</span>
+    </header>
+
+    @if (TempData["StatusMessage"] is string statusMessage)
+    {
+        <div class="alert alert-success app-alert" role="status">@statusMessage</div>
+    }
+    @if (TempData["ErrorMessage"] is string errorMessage)
+    {
+        <div class="alert alert-danger app-alert" role="alert">@errorMessage</div>
+    }
+
+    @if (Model.AcademicYearName is null)
+    {
+        <div class="alert alert-warning app-alert">Aktifkan tahun ajaran terlebih dahulu.</div>
+    }
+    else
+    {
+        <section class="dashboard-panel">
+            <div class="panel-heading"><h2>1. Kalender libur &amp; ujian</h2></div>
+            <form asp-action="AddEvent" method="post" class="row g-2 mb-3">
+                <div class="col-md-4"><input name="Name" class="form-control form-control-sm" maxlength="120" placeholder="Nama, mis. Libur Semester" required /></div>
+                <div class="col-md-2">
+                    <select name="Kind" class="form-select form-select-sm">
+                        <option value="@CalendarEventKind.Holiday">Libur</option>
+                        <option value="@CalendarEventKind.Exam">Ujian</option>
+                    </select>
+                </div>
+                <div class="col-md-2"><input type="date" name="StartsOn" min="@min" max="@max" class="form-control form-control-sm" required /></div>
+                <div class="col-md-2"><input type="date" name="EndsOn" min="@min" max="@max" class="form-control form-control-sm" required /></div>
+                <div class="col-md-2"><button class="btn app-primary-button btn-sm w-100">Tambah</button></div>
+            </form>
+            <table class="table table-sm align-middle mb-0">
+                <tbody>
+                    @foreach (var item in Model.Events)
+                    {
+                        <tr>
+                            <td>@item.StartsOn.ToString("dd MMM yyyy") – @item.EndsOn.ToString("dd MMM yyyy")</td>
+                            <td>@item.Name</td>
+                            <td>@(item.Kind == CalendarEventKind.Exam ? "Ujian" : "Libur")</td>
+                            <td class="text-end">
+                                <form asp-action="DeleteEvent" asp-route-id="@item.Id" method="post">
+                                    <button class="btn btn-outline-danger btn-sm">Hapus</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+
+        <section class="dashboard-panel">
+            <div class="panel-heading"><h2>2. Jadwal mingguan</h2></div>
+            <form asp-action="AddSchedule" method="post" class="row g-2 mb-3">
+                <div class="col-md-4">
+                    <select name="TeachingAssignmentId" class="form-select form-select-sm" required>
+                        <option value="">Pilih rombel · mapel · guru</option>
+                        @foreach (var a in Model.Assignments)
+                        {
+                            <option value="@a.Id">@a.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <select name="Day" class="form-select form-select-sm">
+                        @for (var d = 1; d <= 6; d++)
+                        {
+                            <option value="@((DayOfWeek)d)">@dayNames[d]</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-1"><input type="number" name="SessionNumber" min="1" max="20" class="form-control form-control-sm" placeholder="Jam ke" required /></div>
+                <div class="col-md-2"><input type="time" name="StartsAt" class="form-control form-control-sm" required /></div>
+                <div class="col-md-2"><input type="time" name="EndsAt" class="form-control form-control-sm" required /></div>
+                <div class="col-md-1"><button class="btn app-primary-button btn-sm w-100">Tambah</button></div>
+            </form>
+            <table class="table table-sm align-middle mb-0">
+                <tbody>
+                    @foreach (var slot in Model.Schedules)
+                    {
+                        <tr>
+                            <td>@dayNames[(int)slot.Day]</td>
+                            <td>Jam ke-@slot.SessionNumber (@slot.StartsAt.ToString("HH:mm") - @slot.EndsAt.ToString("HH:mm"))</td>
+                            <td>@slot.Label</td>
+                            <td class="text-end">
+                                <form asp-action="DeleteSchedule" asp-route-id="@slot.Id" method="post">
+                                    <button class="btn btn-outline-danger btn-sm">Hapus</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+
+        <section class="dashboard-panel">
+            <div class="panel-heading"><h2>3. Buat sesi untuk satu semester</h2></div>
+            <form asp-action="Generate" method="post" class="row g-2">
+                <div class="col-md-3"><label class="form-label">Dari</label><input type="date" name="from" min="@min" max="@max" class="form-control form-control-sm" required /></div>
+                <div class="col-md-3"><label class="form-label">Sampai</label><input type="date" name="to" min="@min" max="@max" class="form-control form-control-sm" required /></div>
+                <div class="col-md-3 align-self-end"><button class="btn app-primary-button btn-sm">Buat Sesi</button></div>
+            </form>
+        </section>
+    }
+</section>
